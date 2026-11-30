@@ -1,13 +1,23 @@
-import { logoUrl } from "@/lib/branding";
+import { logoUrl, logoUrlDark } from "@/lib/branding";
 import { cn } from "@/lib/utils";
 
 /**
- * The Instance's logo: the image in `ui.logo_url` when it is set, otherwise
- * Hangar's mark, a hangar door with the bay line across it. Decorative,
- * because every use sits next to the product name or a label.
+ * The Instance's logo: the image in `ui.logo_url` when it is set, swapped
+ * for `ui.logo_url_dark` while the theme is dark, otherwise Hangar's mark, a
+ * hangar door with the bay line across it. Decorative, because every use
+ * sits next to the product name or a label.
  */
 export function Logo({ className }: { className?: string }) {
   const src = logoUrl();
+  const dark = logoUrlDark();
+  if (src && dark) {
+    return (
+      <>
+        <img src={src} alt="" className={cn("object-contain", className, "dark:hidden")} />
+        <img src={dark} alt="" className={cn("object-contain", className, "hidden dark:block")} />
+      </>
+    );
+  }
   if (src) {
     return <img src={src} alt="" className={cn("object-contain", className)} />;
   }

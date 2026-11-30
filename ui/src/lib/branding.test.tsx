@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShell, AppShellFooterText } from "@/components/AppShell";
 import { Logo } from "@/components/Logo";
 import { LoginPage } from "@/features/auth/LoginPage";
-import { logoUrl, productName } from "./branding";
+import { logoUrl, logoUrlDark, productName } from "./branding";
 import { documentTitle } from "./page";
 
 function setMeta(name: string, content: string) {
@@ -24,7 +24,7 @@ function setMeta(name: string, content: string) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  for (const name of ["logo-url", "product-name"]) {
+  for (const name of ["logo-url", "logo-url-dark", "product-name"]) {
     document.head.querySelector(`meta[name="${name}"]`)?.remove();
   }
 });
@@ -72,6 +72,53 @@ describe("branding", () => {
     setMeta("logo-url", "");
     expect(productName()).toBe("Hangar");
     expect(logoUrl()).toBeUndefined();
+    setMeta("logo-url-dark", "  ");
+    expect(logoUrlDark()).toBeUndefined();
+  });
+
+  it("shows ui.logo_url in both themes when the Instance sets no dark logo", () => {
+    setMeta("logo-url", "https://cdn.example.com/logo.svg");
+    expect(logoUrlDark()).toBeUndefined();
+    const { container } = render(<Logo className="size-6" />);
+    const imgs = container.querySelectorAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]).not.toHaveClass("dark:hidden");
+    expect(imgs[0]).not.toHaveClass("hidden");
+  });
+
+  it("shows ui.logo_url_dark instead of ui.logo_url in Hangar's dark theme", () => {
+    setMeta("logo-url", "https://cdn.example.com/logo.svg");
+    setMeta("logo-url-dark", " https://cdn.example.com/logo-white.svg ");
+    expect(logoUrlDark()).toBe("https://cdn.example.com/logo-white.svg");
+    const { container } = render(<Logo className="size-6" />);
+    const [light, dark, ...rest] = Array.from(container.querySelectorAll("img"));
+    expect(rest).toHaveLength(0);
+    expect(light).toHaveAttribute("src", "https://cdn.example.com/logo.svg");
+    expect(light).toHaveClass("size-6", "dark:hidden");
+    expect(light).not.toHaveClass("hidden");
+    expect(dark).toHaveAttribute("src", "https://cdn.example.com/logo-white.svg");
+    expect(dark).toHaveClass("size-6", "hidden", "dark:block");
+    for (const img of [light, dark]) {
+      expect(img).toHaveAttribute("alt", "");
+    }
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("keeps one logo per theme when the caller passes a display class", () => {
+    setMeta("logo-url", "https://cdn.example.com/logo.svg");
+    setMeta("logo-url-dark", "https://cdn.example.com/logo-white.svg");
+    const { container } = render(<Logo className="block size-6" />);
+    const [light, dark] = Array.from(container.querySelectorAll("img"));
+    expect(light).toHaveClass("dark:hidden");
+    expect(dark).toHaveClass("hidden", "dark:block");
+    expect(dark).not.toHaveClass("block");
+  });
+
+  it("keeps the Hangar mark when only a dark logo is set", () => {
+    setMeta("logo-url-dark", "https://cdn.example.com/logo-white.svg");
+    const { container } = render(<Logo className="size-6" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
   });
 });
 

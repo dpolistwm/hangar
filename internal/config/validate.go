@@ -339,6 +339,10 @@ func (c *Config) validate(requireInstanceKey bool) error {
 	// ui
 	checkURL(&e, "ui.docs_url", c.UI.DocsURL, false)
 	checkLogoURL(&e, "ui.logo_url", c.UI.LogoURL)
+	checkLogoURL(&e, "ui.logo_url_dark", c.UI.LogoURLDark)
+	if c.UI.LogoURLDark != "" && c.UI.LogoURL == "" {
+		e.addf("ui.logo_url_dark needs ui.logo_url, the logo for the light theme")
+	}
 	checkProductName(&e, "ui.product_name", c.UI.ProductName)
 
 	// telemetry

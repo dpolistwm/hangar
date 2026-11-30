@@ -476,3 +476,36 @@ func TestUIBranding(t *testing.T) {
 	cfg.UI.ProductName = "Acme\nModels"
 	require.ErrorContains(t, cfg.Validate(), "ui.product_name must not contain control characters")
 }
+
+func TestUIDarkLogo(t *testing.T) {
+	cfg, err := config.Load(config.LoadOptions{Env: validEnv()})
+	require.NoError(t, err)
+	require.Empty(t, cfg.UI.LogoURLDark, "no dark logo by default")
+
+	light := "HANGAR_UI_LOGO_URL=data:image/svg+xml;base64,PHN2Zy8+"
+	for _, logo := range []string{
+		"https://cdn.example.com/logo-white.svg",
+		"data:image/svg+xml;base64,PHN2Zy8+",
+		"data:image/webp;base64,UklGRg==",
+	} {
+		cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), light, "HANGAR_UI_LOGO_URL_DARK="+logo)})
+		require.NoError(t, err)
+		require.NoError(t, cfg.Validate(), logo)
+		require.Equal(t, logo, cfg.UI.LogoURLDark)
+	}
+
+	for logo, msg := range map[string]string{
+		"http://cdn.example.com/logo.svg": `ui.logo_url_dark "http://cdn.example.com/logo.svg" must be an absolute https URL or a data URI of an image`,
+		"javascript:alert(1)":             `ui.logo_url_dark "javascript:alert(1)" must be an absolute https URL or a data URI of an image`,
+		"data:text/html;base64,PGgxPg==":  "ui.logo_url_dark must be a data URI of a PNG, JPEG, WebP or SVG image",
+	} {
+		cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), light, "HANGAR_UI_LOGO_URL_DARK="+logo)})
+		require.NoError(t, err)
+		require.ErrorContains(t, cfg.Validate(), msg, logo)
+	}
+
+	cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), "HANGAR_UI_LOGO_URL_DARK=https://cdn.example.com/logo-white.svg")})
+	require.NoError(t, err)
+	require.ErrorContains(t, cfg.Validate(), "ui.logo_url_dark needs ui.logo_url, the logo for the light theme",
+		"a dark logo alone would leave the light theme with the Hangar mark")
+}

@@ -122,6 +122,28 @@ func TestBrandingMeta(t *testing.T) {
 	require.NotContains(t, body, `name="logo-url"`)
 }
 
+func TestDarkLogoMeta(t *testing.T) {
+	index := fstest.MapFS{"index.html": {Data: []byte("<head></head>")}}
+	rec := serve(web.Handler(web.Options{FS: index, LogoURL: "https://cdn.example.com/logo.svg"}), http.MethodGet, "/")
+	require.NotContains(t, rec.Body.String(), `name="logo-url-dark"`, "without a dark logo the UI shows ui.logo_url in both themes")
+
+	rec = serve(web.Handler(web.Options{
+		FS:          index,
+		LogoURL:     "https://cdn.example.com/logo.svg",
+		LogoURLDark: ` https://cdn.example.com/logo-white.svg?a=1&b="2" `,
+	}), http.MethodGet, "/")
+	body := rec.Body.String()
+	require.Contains(t, body, `<meta name="logo-url" content="https://cdn.example.com/logo.svg" />`)
+	require.Contains(t, body, `<meta name="logo-url-dark" content="https://cdn.example.com/logo-white.svg?a=1&amp;b=&#34;2&#34;" />`,
+		"the dark logo is trimmed and cannot break out of the attribute")
+
+	rec = serve(web.Handler(web.Options{FS: index, LogoURL: "https://cdn.example.com/logo.svg", LogoURLDark: "  "}), http.MethodGet, "/")
+	require.NotContains(t, rec.Body.String(), `name="logo-url-dark"`, "a blank dark logo is not set")
+
+	rec = serve(web.Handler(web.Options{FS: index, LogoURLDark: "https://cdn.example.com/logo-white.svg"}), http.MethodGet, "/")
+	require.NotContains(t, rec.Body.String(), `name="logo-url-dark"`, "a dark logo without a light one keeps the Hangar mark in both themes")
+}
+
 func TestCSPWithoutNonce(t *testing.T) {
 	csp := web.CSP(nil, "")
 	require.Contains(t, csp, "style-src 'self';")
