@@ -432,3 +432,49 @@ func TestUIDocsURL(t *testing.T) {
 	require.NoError(t, err)
 	require.ErrorContains(t, cfg.Validate(), `ui.docs_url "docs.internal" must be an absolute http or https URL`)
 }
+
+func TestOIDCProfileFields(t *testing.T) {
+	provider := func(fields []config.ProfileField, profileURL string) *config.Config {
+		cfg := config.Default()
+		cfg.Server.DataDir = t.TempDir()
+		cfg.Security.InstanceKey = strings.Repeat("A", 43) + "="
+		cfg.OIDC.Providers = []config.OIDCProvider{{ID: "sso", Name: "SSO", Issuer: "https://id.example.com", ClientID: "hangar",
+			ProfileFields: fields, ProfileURL: profileURL}}
+		return &cfg
+	}
+	ok := provider([]config.ProfileField{{Label: "Job title", Claim: "jobTitle"}, {Label: "Office", Claim: "address.locality"}},
+		"https://graph.microsoft.com/v1.0/me?$select=jobTitle")
+	require.NotContains(t, errString(ok.Validate()), "profile_")
+
+	bad := provider([]config.ProfileField{{Label: " ", Claim: "a"}, {Label: "Team", Claim: ""}, {Label: "team", Claim: "b"},
+		{Label: strings.Repeat("x", 41), Claim: "c"}}, "graph.microsoft.com/me")
+	msg := errString(bad.Validate())
+	for _, want := range []string{
+		"oidc.providers[0].profile_fields[0].label is required",
+		"oidc.providers[0].profile_fields[1].claim is required",
+		`oidc.providers[0].profile_fields[2].label "team" is used twice`,
+		"oidc.providers[0].profile_fields[3].label must be at most 40 characters",
+		`oidc.providers[0].profile_url "graph.microsoft.com/me" must be an absolute http or https URL`,
+	} {
+		require.Contains(t, msg, want)
+	}
+
+	mapped := provider([]config.ProfileField{{Label: "Department", Claim: "department"}}, "https://id.example.com/me")
+	mapped.OIDC.Providers[0].Claims = map[string]string{"groups": "hangar:profile.department", "name": "hangar:profile"}
+	msg = errString(mapped.Validate())
+	require.Contains(t, msg, `oidc.providers[0].claims.groups cannot read "hangar:profile"`, "profile values never decide Roles")
+	require.Contains(t, msg, `oidc.providers[0].claims.name cannot read "hangar:profile"`)
+
+	many := make([]config.ProfileField, 11)
+	for i := range many {
+		many[i] = config.ProfileField{Label: strings.Repeat("l", i+1), Claim: "c"}
+	}
+	require.Contains(t, errString(provider(many, "").Validate()), "oidc.providers[0].profile_fields may list at most 10 fields")
+}
+
+func errString(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}

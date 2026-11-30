@@ -1445,7 +1445,7 @@ components:
     # Session and users
     Me:
       type: object
-      required: [id, username, display_name, is_admin, has_password, orgs, identities]
+      required: [id, username, display_name, is_admin, has_password, orgs, identities, profile_fields]
       properties:
         id: {type: string, format: uuid}
         username: {type: string}
@@ -1477,6 +1477,20 @@ components:
             Instance admin at each sign-in, judged from the groups of their
             last sign-in with it. Absent when the user is not an admin, or
             when no configured provider's groups would make them one.
+        profile_fields:
+          type: array
+          description: >-
+            Details from the identity provider, such as job title and
+            department, as the provider's `profile_fields` name them, from the
+            provider the user signed in with most recently. Empty when no
+            provider sets `profile_fields`.
+          items: {$ref: "#/components/schemas/ProfileField"}
+    ProfileField:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string, description: "The label an admin set in the provider's `profile_fields`, such as Job title."}
+        value: {type: string, description: The value at the last sign-in, at most 200 characters.}
     LinkedIdentity:
       type: object
       required: [id, provider, provider_name, linked_at]

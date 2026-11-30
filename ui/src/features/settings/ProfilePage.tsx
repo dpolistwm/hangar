@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, rawFetch } from "@/api/client";
 import type { Me } from "@/api/types";
 import { PageShell } from "@/components/PageShell";
@@ -71,6 +71,12 @@ export function ProfilePage() {
       <dl className="grid max-w-xl gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-muted">Username</dt>
         <dd className="font-mono">{u.username}</dd>
+        {u.profile_fields.map((f) => (
+          <Fragment key={f.label}>
+            <dt className="text-muted">{f.label}</dt>
+            <dd>{f.value}</dd>
+          </Fragment>
+        ))}
         <dt className="text-muted">Role</dt>
         <dd>
           {u.is_admin ? <Badge tone="accent">Instance admin</Badge> : "User"}

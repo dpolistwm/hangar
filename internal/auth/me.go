@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +23,13 @@ type OrgMembershipView struct {
 	// the Role; SourceProvider then names the provider.
 	Source         string `json:"source,omitempty"`
 	SourceProvider string `json:"source_provider,omitempty"`
+}
+
+// ProfileFieldView is one detail from the identity provider, such as a job
+// title.
+type ProfileFieldView struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // IdentityView is one OIDC provider linked to the signed-in user.
@@ -53,7 +61,10 @@ type MeView struct {
 	// their last sign-in with it. An admin can still change the flag by
 	// hand; the next sign-in with the provider sets it again.
 	AdminFromProvider string `json:"admin_from_provider,omitempty"`
-	CSRFToken         string `json:"csrf_token,omitempty"`
+	// ProfileFields are the provider's profile_fields, read from the
+	// identity the user signed in with most recently.
+	ProfileFields []ProfileFieldView `json:"profile_fields"`
+	CSRFToken     string             `json:"csrf_token,omitempty"`
 }
 
 // Me builds the MeView for a signed-in Principal. csrf is the session's
@@ -93,12 +104,23 @@ func (s *Service) addIdentities(ctx context.Context, out *MeView) error {
 		return err
 	}
 	out.Identities = make([]IdentityView, 0, len(rows))
+	out.ProfileFields = []ProfileFieldView{}
+	var profileFrom *time.Time
 	for _, r := range rows {
 		v := IdentityView{ID: r.ID, Provider: r.Provider, ProviderName: r.Provider, LinkedAt: r.CreatedAt, LastLoginAt: r.LastLoginAt}
 		if r.Email != nil {
 			v.Email = *r.Email
 		}
 		cfg, ok := s.oidcProvider(r.Provider)
+		// Profile details come from the identity used last, even when its
+		// provider sets no profile_fields: older details may be stale.
+		if r.LastLoginAt != nil && (profileFrom == nil || r.LastLoginAt.After(*profileFrom)) {
+			profileFrom = r.LastLoginAt
+			out.ProfileFields = []ProfileFieldView{}
+			if ok {
+				out.ProfileFields = profileFields(cfg, r.Claims)
+			}
+		}
 		if ok {
 			if cfg.Name != "" {
 				v.ProviderName = cfg.Name
@@ -113,6 +135,23 @@ func (s *Service) addIdentities(ctx context.Context, out *MeView) error {
 		out.Identities = append(out.Identities, v)
 	}
 	return nil
+}
+
+// profileFields reads a provider's profile_fields from an identity's stored
+// claims: the provider's own claims first, then what profile_url gave.
+func profileFields(cfg config.OIDCProvider, claims map[string]any) []ProfileFieldView {
+	fetched, _ := claims[ProfileClaimsKey].(map[string]any)
+	out := []ProfileFieldView{}
+	for _, f := range cfg.ProfileFields {
+		v, ok := lookupClaim(claims, f.Claim)
+		if !ok || f.Claim == ProfileClaimsKey {
+			v = fetched[f.Claim]
+		}
+		if s := ProfileValue(v); s != "" {
+			out = append(out, ProfileFieldView{Label: strings.TrimSpace(f.Label), Value: s})
+		}
+	}
+	return out
 }
 
 // oidcProvider returns the configured provider with the ID. A provider

@@ -29,3 +29,22 @@ oidc:
 Entra sends group object IDs, not names, so use the IDs in `admin_groups` and `org_mappings`. `preferred_username` is the user principal name, such as `alice@example.com`. Hangar usernames cannot contain `@`, so if sign-in reports an invalid username, map `claims.username` to a claim without one, such as an optional `login_hint` or a custom claim with the user's alias.
 
 People in more than 200 groups get no `groups` claim in the token; give Hangar's application an assignment to the groups that matter, or use app roles.
+
+## Job title, department and office
+
+Entra does not put job title, department or office in tokens. Hangar can read them from Microsoft Graph at each sign-in:
+
+1. In the app registration, under **API permissions**, check that **Microsoft Graph**, **Delegated permissions**, **User.Read** is listed. New registrations have it.
+2. Make sure users can consent to it. Where the tenant's policy lets users consent to apps themselves, each user approves it at their first sign-in. Otherwise, an administrator selects **Grant admin consent** on the same page.
+3. Add `User.Read` to `scopes` and point `profile_url` at the user's Graph profile.
+
+```yaml
+      scopes: [openid, profile, email, User.Read]
+      profile_fields:
+        - {label: Job title, claim: jobTitle}
+        - {label: Department, claim: department}
+        - {label: Office, claim: officeLocation}
+      profile_url: https://graph.microsoft.com/v1.0/me?$select=jobTitle,department,officeLocation
+```
+
+See [Profile details](index.md#profile-details).

@@ -985,6 +985,7 @@ export function createState(): MockState {
     has_password: true,
     orgs: [{ name: "ml-team", display_name: "ML team", role: "admin", source: "manual" }],
     identities: [],
+    profile_fields: [],
     csrf_token: "mock-csrf-token",
   };
   const pullJob: S["Job"] = {

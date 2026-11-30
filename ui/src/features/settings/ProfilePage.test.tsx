@@ -54,6 +54,10 @@ const ada: Me = {
   has_password: false,
   admin_from_provider: "sso",
   last_login_at: ago(2 * hour),
+  profile_fields: [
+    { label: "Job title", value: "Head of AI" },
+    { label: "Department", value: "Engineering" },
+  ],
   orgs: [
     { name: "by-hand", role: "admin", source: "manual" },
     { name: "ml", display_name: "ML team", role: "write", source: "oidc", source_provider: "sso" },
@@ -78,6 +82,8 @@ describe("ProfilePage", () => {
       screen.getByText("from your Company SSO groups", { selector: "dd span" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Last sign-in").nextElementSibling).toHaveTextContent("2 hours ago");
+    expect(screen.getByText("Job title").nextElementSibling).toHaveTextContent("Head of AI");
+    expect(screen.getByText("Department").nextElementSibling).toHaveTextContent("Engineering");
 
     const orgs = within(screen.getByRole("region", { name: "Organisations" }));
     const items = orgs.getAllByRole("listitem");
@@ -143,11 +149,13 @@ describe("ProfilePage", () => {
         last_login_at: undefined,
         orgs: [],
         identities: [],
+        profile_fields: [],
       },
       [],
     );
     expect(await screen.findByText("User")).toBeInTheDocument();
     expect(screen.queryByText(/groups/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Job title")).not.toBeInTheDocument();
     expect(screen.getByText("Last sign-in").nextElementSibling).toHaveTextContent("Never");
     expect(screen.queryByRole("region", { name: "Organisations" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Sign-in providers" })).not.toBeInTheDocument();

@@ -2008,6 +2008,14 @@ export interface components {
             identities: components["schemas"]["LinkedIdentity"][];
             /** @description The ID of the OIDC provider whose `admin_groups` keep the user an Instance admin at each sign-in, judged from the groups of their last sign-in with it. Absent when the user is not an admin, or when no configured provider's groups would make them one. */
             admin_from_provider?: string;
+            /** @description Details from the identity provider, such as job title and department, as the provider's `profile_fields` name them, from the provider the user signed in with most recently. Empty when no provider sets `profile_fields`. */
+            profile_fields: components["schemas"]["ProfileField"][];
+        };
+        ProfileField: {
+            /** @description The label an admin set in the provider's `profile_fields`, such as Job title. */
+            label: string;
+            /** @description The value at the last sign-in */
+            value: string;
         };
         LinkedIdentity: {
             /**

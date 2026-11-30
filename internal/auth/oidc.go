@@ -3,8 +3,11 @@ package auth
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -353,8 +356,19 @@ func claimString(raw map[string]any, name string) string {
 	return ""
 }
 
-func mapClaims(cfg config.OIDCProvider, raw map[string]any) identityClaims {
-	c := identityClaims{Raw: raw, Subject: claimString(raw, "sub")}
+func mapClaims(cfg config.OIDCProvider, stored map[string]any) identityClaims {
+	// Sign-in decisions read only the provider's own claims, never the
+	// profile values Hangar stores beside them.
+	raw := stored
+	if _, ok := stored[ProfileClaimsKey]; ok {
+		raw = make(map[string]any, len(stored))
+		for k, v := range stored {
+			if k != ProfileClaimsKey {
+				raw[k] = v
+			}
+		}
+	}
+	c := identityClaims{Raw: stored, Subject: claimString(raw, "sub")}
 	c.Username = claimString(raw, claimName(cfg, "username", "preferred_username"))
 	c.Email = claimString(raw, claimName(cfg, "email", "email"))
 	c.Name = claimString(raw, claimName(cfg, "name", "name"))
@@ -458,11 +472,129 @@ func (o *OIDCService) callback(ctx context.Context, c OIDCCallback) (*CallbackRe
 			o.s.log.WarnContext(ctx, "OIDC userinfo request failed", "provider", providerID, "error", err)
 		}
 	}
+	o.addProfile(ctx, hctx, p.cfg, tok, raw)
 	claims := mapClaims(p.cfg, raw)
 	if claims.Subject == "" {
 		return nil, errors.New("the ID token has no subject")
 	}
 	return o.signIn(ctx, p.cfg, claims, st)
+}
+
+// ProfileClaimsKey is the claim under which Hangar stores the profile_fields
+// values it read from profile_url. They live apart from the provider's own
+// claims, so a profile response can never change the username, email,
+// groups or anything else sign-in decides from claims.
+const ProfileClaimsKey = config.ProfileClaimsKey
+
+// maxProfileBytes caps the profile_url response Hangar reads.
+const maxProfileBytes = 1 << 20
+
+// addProfile fetches profile_url with the access token, when the provider
+// sets one, and stores the profile_fields that the ID token and userinfo
+// left out under ProfileClaimsKey. Any failure keeps sign-in going without
+// them.
+func (o *OIDCService) addProfile(ctx, hctx context.Context, cfg config.OIDCProvider, tok *oauth2.Token, raw map[string]any) {
+	delete(raw, ProfileClaimsKey)
+	if cfg.ProfileURL == "" || len(cfg.ProfileFields) == 0 || tok.AccessToken == "" {
+		return
+	}
+	var missing []string
+	for _, f := range cfg.ProfileFields {
+		if _, ok := lookupClaim(raw, f.Claim); !ok {
+			missing = append(missing, f.Claim)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	extra, err := o.fetchProfile(hctx, cfg.ProfileURL, tok.AccessToken)
+	if err != nil {
+		o.s.log.WarnContext(ctx, "OIDC profile request failed", "provider", cfg.ID, "error", err)
+		return
+	}
+	found := map[string]any{}
+	for _, name := range missing {
+		if v, ok := lookupClaim(extra, name); ok {
+			if s := ProfileValue(v); s != "" {
+				found[name] = s
+			}
+		}
+	}
+	if len(found) > 0 {
+		raw[ProfileClaimsKey] = found
+	}
+}
+
+// fetchProfile reads a JSON object from profileURL with the access token.
+func (o *OIDCService) fetchProfile(ctx context.Context, profileURL, accessToken string) (map[string]any, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, profileURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Accept", "application/json")
+	// Never follow a redirect: it could carry the access token to another
+	// port, host or scheme than the one the configuration names.
+	client := *o.s.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := client.Do(req)
+	if err != nil {
+		// The transport's error text can quote the response, such as a
+		// Location header the endpoint filled with the token, so it is not
+		// passed on to the log.
+		return nil, errors.New("the profile URL could not be reached")
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the profile URL answered %d", res.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxProfileBytes+1))
+	if err != nil {
+		return nil, errors.New("the profile could not be read")
+	}
+	if len(body) > maxProfileBytes {
+		return nil, fmt.Errorf("the profile is larger than %d bytes", maxProfileBytes)
+	}
+	out := map[string]any{}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, errors.New("the profile is not a JSON object")
+	}
+	return out, nil
+}
+
+// maxProfileValue is the longest profile field value Hangar keeps, in
+// characters.
+const maxProfileValue = 200
+
+// ProfileValue turns a claim into the text shown on the profile: strings,
+// numbers and booleans as they are, lists of them joined with commas, and
+// nothing for objects. Long values are cut to maxProfileValue characters.
+func ProfileValue(v any) string {
+	var s string
+	switch t := v.(type) {
+	case string:
+		s = t
+	case float64:
+		s = strconv.FormatFloat(t, 'f', -1, 64)
+	case bool:
+		s = strconv.FormatBool(t)
+	case []any:
+		parts := make([]string, 0, len(t))
+		for _, x := range t {
+			switch x.(type) {
+			case string, float64, bool:
+				if p := ProfileValue(x); p != "" {
+					parts = append(parts, p)
+				}
+			}
+		}
+		s = strings.Join(parts, ", ")
+	}
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > maxProfileValue {
+		s = string(r[:maxProfileValue-1]) + "…"
+	}
+	return s
 }
 
 // signIn finds, links or creates the User for verified claims, then

@@ -3,13 +3,16 @@ package config
 import (
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/robfig/cron/v3"
 
@@ -202,6 +205,34 @@ func (c *Config) validate(requireInstanceKey bool) error {
 		checkURL(&e, where+".issuer", p.Issuer, true)
 		if p.ClientID == "" {
 			e.addf("%s.client_id is required", where)
+		}
+		for _, k := range slices.Sorted(maps.Keys(p.Claims)) {
+			if v := p.Claims[k]; v == ProfileClaimsKey || strings.HasPrefix(v, ProfileClaimsKey+".") {
+				e.addf("%s.claims.%s cannot read %q, which holds profile details, not sign-in claims", where, k, ProfileClaimsKey)
+			}
+		}
+		if p.ProfileURL != "" {
+			checkURL(&e, where+".profile_url", p.ProfileURL, false)
+		}
+		if len(p.ProfileFields) > maxProfileFields {
+			e.addf("%s.profile_fields may list at most %d fields", where, maxProfileFields)
+		}
+		labels := map[string]bool{}
+		for j, f := range p.ProfileFields {
+			fw := fmt.Sprintf("%s.profile_fields[%d]", where, j)
+			label := strings.TrimSpace(f.Label)
+			switch {
+			case label == "":
+				e.addf("%s.label is required", fw)
+			case utf8.RuneCountInString(label) > maxProfileLabel:
+				e.addf("%s.label must be at most %d characters", fw, maxProfileLabel)
+			case labels[strings.ToLower(label)]:
+				e.addf("%s.label %q is used twice", fw, label)
+			}
+			labels[strings.ToLower(label)] = true
+			if strings.TrimSpace(f.Claim) == "" {
+				e.addf("%s.claim is required", fw)
+			}
 		}
 		for j, m := range p.OrgMappings {
 			mw := fmt.Sprintf("%s.org_mappings[%d]", where, j)
@@ -402,6 +433,18 @@ func checkURL(e *Errors, key, raw string, required bool) {
 		e.addf("%s %q must be an absolute http or https URL", key, raw)
 	}
 }
+
+// ProfileClaimsKey is the claim under which Hangar keeps the values it read
+// from oidc.providers[].profile_url (internal/auth). Sign-in mappings may not
+// read it.
+const ProfileClaimsKey = "hangar:profile"
+
+// maxProfileFields and maxProfileLabel bound oidc.providers[].profile_fields,
+// so the profile stays readable.
+const (
+	maxProfileFields = 10
+	maxProfileLabel  = 40
+)
 
 func positiveSize(e *Errors, key string, v ByteSize) {
 	if v <= 0 {

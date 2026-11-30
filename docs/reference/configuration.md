@@ -93,6 +93,10 @@ OpenID Connect sign-in providers.
 | `oidc.providers[].org_mappings[].org` | string |  | Organisation name. |
 | `oidc.providers[].org_mappings[].role` | string |  | read, write or admin. |
 | `oidc.providers[].auto_create_users` | bool |  | Create a User on first sign-in. |
+| `oidc.providers[].profile_fields` | list of objects |  | Extra details shown on the user's profile, such as job title and department, each read from a claim. Copied at every sign-in. |
+| `oidc.providers[].profile_fields[].label` | string |  | The label on the profile, such as Job title. |
+| `oidc.providers[].profile_fields[].claim` | string |  | The claim to read, following dots into nested objects. |
+| `oidc.providers[].profile_url` | string |  | A URL fetched once at each sign-in with the user's access token, for profile_fields that the ID token and userinfo leave out, such as Microsoft Graph's /v1.0/me. Its JSON object is read only for profile_fields. |
 
 ## `upstreams`
 

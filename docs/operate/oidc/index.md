@@ -46,6 +46,21 @@ Keep the variable in a secret, because it holds the client secret.
 
 Users see on **Settings**, **Profile** which of their Roles come from a provider's groups, so they know that the Role changes at their next sign-in and not by hand. The page also lists each linked provider with the email it gave and when it was last used.
 
+## Profile details
+
+`profile_fields` shows details such as a job title or department on the user's **Settings**, **Profile** page. Each field has a label and the claim to read; a claim name with dots follows nested objects, such as `address.locality`.
+
+```yaml
+      profile_fields:
+        - {label: Job title, claim: jobTitle}
+        - {label: Department, claim: department}
+      profile_url: https://graph.microsoft.com/v1.0/me?$select=jobTitle,department
+```
+
+Hangar reads each claim from the ID token and userinfo first. Many providers leave such details out of tokens, so `profile_url`, when set, names a JSON endpoint that Hangar calls once at each sign-in with the user's access token, for the fields still missing. Hangar keeps only those fields from the answer: nothing in it can change the username, email, groups or Roles. Hangar does not follow redirects from it, so the token goes only to the URL you set. A failed call does not stop sign-in; the fields it would have filled stay empty until the next sign-in.
+
+Values are copied at every sign-in, shortened to 200 characters, and shown only to the user themselves, from the provider they signed in with last. A provider can set up to 10 fields. `claims` cannot read `hangar:profile`, where Hangar keeps the values from `profile_url`.
+
 ## Local accounts alongside OIDC
 
 With OIDC on, you can turn off password sign-in (`security.local_login: false`). The bootstrap admin can still sign in with a password, as a break-glass account if the provider is down.
