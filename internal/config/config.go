@@ -34,10 +34,45 @@ type Config struct {
 
 // UIConfig configures the web UI.
 type UIConfig struct {
-	DocsURL     string `koanf:"docs_url" desc:"Where the web UI's links to the documentation go, such as a docs mirror on an air-gapped network. The mirror must serve the same paths as https://hangar.page/. Empty removes the links."`
-	LogoURL     string `koanf:"logo_url" desc:"An image the web UI shows in place of the Hangar mark: an absolute https URL, or a data URI of a PNG, JPEG, WebP or SVG image for a network without internet access. Empty keeps the Hangar mark."`
-	LogoURLDark string `koanf:"logo_url_dark" desc:"The image the web UI shows in place of ui.logo_url when its theme is dark, such as a white version of the logo. Same forms as ui.logo_url, which it needs. Empty shows ui.logo_url in both themes."`
-	ProductName string `koanf:"product_name" desc:"The name the web UI shows next to the logo and in the browser tab, such as your company's name for this Instance. At most 40 characters. Empty keeps Hangar."`
+	DocsURL     string        `koanf:"docs_url" desc:"Where the web UI's links to the documentation go, such as a docs mirror on an air-gapped network. The mirror must serve the same paths as https://hangar.page/. Empty removes the links."`
+	LogoURL     string        `koanf:"logo_url" desc:"An image the web UI shows in place of the Hangar mark: an absolute https URL, or a data URI of a PNG, JPEG, WebP or SVG image for a network without internet access. Empty keeps the Hangar mark."`
+	LogoURLDark string        `koanf:"logo_url_dark" desc:"The image the web UI shows in place of ui.logo_url when its theme is dark, such as a white version of the logo. Same forms as ui.logo_url, which it needs. Empty shows ui.logo_url in both themes."`
+	ProductName string        `koanf:"product_name" desc:"The name the web UI shows next to the logo and in the browser tab, such as your company's name for this Instance. At most 40 characters. Empty keeps Hangar."`
+	Theme       UIThemeConfig `koanf:"theme" desc:"Colours, fonts, corner radii and focus style of the web UI."`
+}
+
+// UIThemeConfig restyles the web UI with Hangar's own design tokens. Every
+// part is optional; a part left at its default keeps Hangar's look.
+type UIThemeConfig struct {
+	Light    map[string]string `koanf:"light" desc:"Colour tokens for the light theme, such as bg, ink and accent-fill, each a hex colour (#rgb, #rrggbb or #rrggbbaa). A token left out keeps Hangar's colour. As an environment variable, a JSON object."`
+	Dark     map[string]string `koanf:"dark" desc:"Colour tokens for the dark theme, as for ui.theme.light."`
+	FontSans string            `koanf:"font_sans" desc:"The font for text: system, or manrope, which the image bundles."`
+	FontMono string            `koanf:"font_mono" desc:"The font for code and labels: system, or jetbrains-mono, which the image bundles."`
+	Radius   UIRadiusConfig    `koanf:"radius" desc:"Corner radii in pixels."`
+	Focus    string            `koanf:"focus" desc:"How focus is shown: default, or quiet, which draws a thin outline only for keyboard focus and shows a focused text box by its border."`
+}
+
+// UIRadiusConfig sets the web UI's three corner radii, in pixels. 0 keeps
+// Hangar's radius (3, 6 and 10).
+type UIRadiusConfig struct {
+	SM int `koanf:"sm" desc:"Small radius, for chips and small controls. 0 keeps Hangar's."`
+	MD int `koanf:"md" desc:"Medium radius, for buttons and text boxes. 0 keeps Hangar's."`
+	LG int `koanf:"lg" desc:"Large radius, for cards and panels. 0 keeps Hangar's."`
+}
+
+// UIThemeTokens are the colour tokens ui.theme.light and ui.theme.dark may
+// set, the web UI's --hg-* custom properties.
+var UIThemeTokens = []string{
+	"bg", "surface", "raised", "ink", "muted", "line", "line-strong", "control",
+	"accent", "accent-fill", "accent-ink", "accent-soft",
+	"ok", "ok-soft", "warn", "warn-soft", "danger", "danger-soft", "info", "info-soft",
+}
+
+// IsSet reports whether the theme changes anything about the web UI.
+func (t UIThemeConfig) IsSet() bool {
+	return len(t.Light) > 0 || len(t.Dark) > 0 ||
+		(t.FontSans != "" && t.FontSans != "system") || (t.FontMono != "" && t.FontMono != "system") ||
+		t.Radius != (UIRadiusConfig{}) || (t.Focus != "" && t.Focus != "default")
 }
 
 // WebhooksConfig configures webhook deliveries.
@@ -364,7 +399,7 @@ func Default() Config {
 			MaxRequestBytes:    300_000_000,
 			ConvertConcurrency: 1,
 		},
-		UI: UIConfig{DocsURL: DefaultDocsURL},
+		UI: UIConfig{DocsURL: DefaultDocsURL, Theme: UIThemeConfig{FontSans: "system", FontMono: "system", Focus: "default"}},
 		Telemetry: TelemetryConfig{
 			ServiceName:      "hangar",
 			Traces:           "otlp",
