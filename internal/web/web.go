@@ -40,6 +40,8 @@ type Options struct {
 	// ProductName is the name the UI shows next to the logo and in the
 	// browser tab (ui.product_name). Empty keeps Hangar.
 	ProductName string
+	// Theme restyles the UI (ui.theme). The zero Theme changes nothing.
+	Theme Theme
 	// FS replaces the embedded build, for tests.
 	FS fs.FS
 }
@@ -119,6 +121,9 @@ func withMeta(index []byte, nonce string, opts Options) []byte {
 	}
 	if name != "" {
 		m += metaElement(ProductNameMeta, name)
+	}
+	if css := opts.Theme.CSS(); css != "" && !strings.Contains(css, "</") {
+		m += `<style nonce="` + html.EscapeString(nonce) + `">` + css + `</style>`
 	}
 	meta := []byte(m)
 	if name != "" {

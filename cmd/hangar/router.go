@@ -216,7 +216,7 @@ func protocolHandler(ctx context.Context, in *instance, health *httpx.Health, vi
 		Ollama: in.ollama,
 		Xet:    cas,
 		Auth:   httpx.BodyTimeout(authBodyTimeout)(in.auth.Handler()),
-		UI:     web.Handler(web.Options{ConnectSrc: in.presignOrigins(ctx), DocsURL: cfg.UI.DocsURL, LogoURL: cfg.UI.LogoURL, LogoURLDark: cfg.UI.LogoURLDark, ProductName: cfg.UI.ProductName}),
+		UI:     web.Handler(web.Options{ConnectSrc: in.presignOrigins(ctx), DocsURL: cfg.UI.DocsURL, LogoURL: cfg.UI.LogoURL, LogoURLDark: cfg.UI.LogoURLDark, ProductName: cfg.UI.ProductName, Theme: uiTheme(cfg.UI.Theme)}),
 	}
 	if in.viewer != nil {
 		protocols.Viewer = in.viewer.Handler()
@@ -308,5 +308,18 @@ func exportCheck(in *instance) api.ExportCheck {
 			return err
 		}
 		return in.unsafeGate.CheckTree(ctx, r.UUID, r.ID, pl.Commit, pl.Path)
+	}
+}
+
+func uiTheme(t config.UIThemeConfig) web.Theme {
+	return web.Theme{
+		Light:    t.Light,
+		Dark:     t.Dark,
+		FontSans: t.FontSans,
+		FontMono: t.FontMono,
+		RadiusSM: t.Radius.SM,
+		RadiusMD: t.Radius.MD,
+		RadiusLG: t.Radius.LG,
+		Focus:    t.Focus,
 	}
 }

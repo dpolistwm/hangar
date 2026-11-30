@@ -227,6 +227,14 @@ Web UI.
 | `ui.logo_url`<br>`HANGAR_UI_LOGO_URL` | string | `""` | An image the web UI shows in place of the Hangar mark: an absolute https URL, or a data URI of a PNG, JPEG, WebP or SVG image for a network without internet access. Empty keeps the Hangar mark. |
 | `ui.logo_url_dark`<br>`HANGAR_UI_LOGO_URL_DARK` | string | `""` | The image the web UI shows in place of ui.logo_url when its theme is dark, such as a white version of the logo. Same forms as ui.logo_url, which it needs. Empty shows ui.logo_url in both themes. |
 | `ui.product_name`<br>`HANGAR_UI_PRODUCT_NAME` | string | `""` | The name the web UI shows next to the logo and in the browser tab, such as your company's name for this Instance. At most 40 characters. Empty keeps Hangar. |
+| `ui.theme.light`<br>`HANGAR_UI_THEME_LIGHT` | map of strings | `{}` | Colour tokens for the light theme, such as bg, ink and accent-fill, each a hex colour (#rgb, #rrggbb or #rrggbbaa). A token left out keeps Hangar's colour. As an environment variable, a JSON object. |
+| `ui.theme.dark`<br>`HANGAR_UI_THEME_DARK` | map of strings | `{}` | Colour tokens for the dark theme, as for ui.theme.light. |
+| `ui.theme.font_sans`<br>`HANGAR_UI_THEME_FONT_SANS` | string | `system` | The font for text: system, or manrope, which the image bundles. |
+| `ui.theme.font_mono`<br>`HANGAR_UI_THEME_FONT_MONO` | string | `system` | The font for code and labels: system, or jetbrains-mono, which the image bundles. |
+| `ui.theme.radius.sm`<br>`HANGAR_UI_THEME_RADIUS_SM` | int | `0` | Small radius, for chips and small controls. 0 keeps Hangar's. |
+| `ui.theme.radius.md`<br>`HANGAR_UI_THEME_RADIUS_MD` | int | `0` | Medium radius, for buttons and text boxes. 0 keeps Hangar's. |
+| `ui.theme.radius.lg`<br>`HANGAR_UI_THEME_RADIUS_LG` | int | `0` | Large radius, for cards and panels. 0 keeps Hangar's. |
+| `ui.theme.focus`<br>`HANGAR_UI_THEME_FOCUS` | string | `default` | How focus is shown: default, or quiet, which draws a thin outline only for keyboard focus and shows a focused text box by its border. |
 
 ## `webhooks`
 

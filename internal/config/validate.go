@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -378,6 +379,7 @@ func (c *Config) validate(requireInstanceKey bool) error {
 		e.addf("ui.logo_url_dark needs ui.logo_url, the logo for the light theme")
 	}
 	checkProductName(&e, "ui.product_name", c.UI.ProductName)
+	checkTheme(&e, c.UI.Theme)
 
 	// telemetry
 	if c.Telemetry.ServiceName == "" {
@@ -488,6 +490,53 @@ func checkProductName(e *Errors, key, name string) {
 	}
 	if strings.ContainsFunc(name, unicode.IsControl) {
 		e.addf("%s must not contain control characters", key)
+	}
+}
+
+var hexColour = regexp.MustCompile(`^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$`)
+
+const maxRadius = 32
+
+func checkTheme(e *Errors, t UIThemeConfig) {
+	known := map[string]bool{}
+	for _, tok := range UIThemeTokens {
+		known[tok] = true
+	}
+	for _, side := range []struct {
+		key    string
+		tokens map[string]string
+	}{{"ui.theme.light", t.Light}, {"ui.theme.dark", t.Dark}} {
+		names := make([]string, 0, len(side.tokens))
+		for name := range side.tokens {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if !known[name] {
+				e.addf("%s has an unknown colour token %q: use one of %s", side.key, name, strings.Join(UIThemeTokens, ", "))
+				continue
+			}
+			if v := side.tokens[name]; !hexColour.MatchString(v) {
+				e.addf("%s.%s %q must be a hex colour: #rgb, #rrggbb or #rrggbbaa", side.key, name, v)
+			}
+		}
+	}
+	if t.FontSans != "system" && t.FontSans != "manrope" {
+		e.addf("ui.theme.font_sans %q must be system or manrope", t.FontSans)
+	}
+	if t.FontMono != "system" && t.FontMono != "jetbrains-mono" {
+		e.addf("ui.theme.font_mono %q must be system or jetbrains-mono", t.FontMono)
+	}
+	for _, r := range []struct {
+		key string
+		v   int
+	}{{"ui.theme.radius.sm", t.Radius.SM}, {"ui.theme.radius.md", t.Radius.MD}, {"ui.theme.radius.lg", t.Radius.LG}} {
+		if r.v < 0 || r.v > maxRadius {
+			e.addf("%s %d must be between 0 and %d pixels", r.key, r.v, maxRadius)
+		}
+	}
+	if t.Focus != "default" && t.Focus != "quiet" {
+		e.addf("ui.theme.focus %q must be default or quiet", t.Focus)
 	}
 }
 

@@ -15,6 +15,19 @@ licences:
   MIT License, Copyright (c) 2018 Daniel Miessler.
   See internal/auth/common_passwords_LICENSE.txt.
 
+- The Manrope and JetBrains Mono variable fonts in ui/public/assets/fonts/,
+  which ui.theme can select. SIL Open Font License 1.1: Copyright 2019 The
+  Manrope Project Authors (https://github.com/sharanda/manrope), and
+  Copyright 2020 The JetBrains Mono Project Authors
+  (https://github.com/JetBrains/JetBrainsMono). See Manrope-OFL.txt and
+  JetBrainsMono-OFL.txt there. The woff2 files are the latin and latin-ext
+  files of the npm packages @fontsource-variable/manrope 5.2.8 and
+  @fontsource-variable/jetbrains-mono 5.2.5, unchanged and named with the start of their SHA-256:
+    a30ddcd349703aff7464c34bef3fffdff405ee50c113440d7c8693c02d210972  manrope-latin-wght-normal-a30ddcd3.woff2
+    3911b66d9f2e005a4b989223405d0e5032619c668597ba467cc76a23c8fffcfb  manrope-latin-ext-wght-normal-3911b66d.woff2
+    18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e  jetbrains-mono-latin-wght-normal-18be4527.woff2
+    79bfdab9ba467e26eea4122e6f2567e188dd8a09a8c730d501fc487c4ab99c6e  jetbrains-mono-latin-ext-wght-normal-79bfdab9.woff2
+
 - Go modules listed in go.mod, and npm packages listed in ui/package.json
   and ui/pnpm-lock.yaml, each under its own licence. Release archives and
   container images include an SPDX software bill of materials that lists
