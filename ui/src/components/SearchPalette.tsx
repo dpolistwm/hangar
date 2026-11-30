@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useGo } from "@/components/AppLink";
 import { Dialog } from "@/components/ui/dialog";
+import { productName } from "@/lib/branding";
 import { unwrap } from "@/lib/problem";
 import { repoLabel, repoPath } from "@/lib/repo";
 
@@ -121,7 +122,7 @@ export function SearchPalette() {
         className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-bg px-2.5 text-sm text-muted transition-[color,border-color] duration-150 hover:border-line-strong hover:text-ink sm:max-w-xs"
       >
         <Search className="size-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">Search Hangar</span>
+        <span className="truncate">Search {productName()}</span>
         <kbd className="ml-auto hidden rounded-sm border border-line px-1 font-mono text-[11px] sm:inline">
           /
         </kbd>
@@ -134,7 +135,7 @@ export function SearchPalette() {
         initialFocus={input}
         instant
       >
-        <Command label="Search Hangar" shouldFilter={false} className="-mx-1">
+        <Command label={`Search ${productName()}`} shouldFilter={false} className="-mx-1">
           <Command.Input
             ref={input}
             value={q}

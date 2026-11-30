@@ -8,6 +8,7 @@ import { useGo } from "@/components/AppLink";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { ErrorState, InlineError, Skeleton } from "@/components/ui/states";
+import { productName } from "@/lib/branding";
 import { useDocumentTitle } from "@/lib/page";
 import { ApiError, fieldErrors, unwrap } from "@/lib/problem";
 import { useSignedIn } from "@/lib/session";
@@ -96,7 +97,7 @@ export function LoginPage() {
   return (
     <section aria-labelledby="page-title" className="hg-enter mx-auto max-w-sm py-8">
       <h1 id="page-title" className="text-2xl font-semibold tracking-tight">
-        {register ? "Create an account" : "Sign in to Hangar"}
+        {register ? "Create an account" : `Sign in to ${productName()}`}
       </h1>
       {search.ended === "1" && !register ? (
         <p

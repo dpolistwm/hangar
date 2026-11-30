@@ -13,6 +13,7 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
+import { defaultProductName, productName } from "@/lib/branding";
 import { useFocusOnNavigation } from "@/lib/page";
 import { errorMessage } from "@/lib/problem";
 import { useMe, useSignOut } from "@/lib/session";
@@ -109,7 +110,7 @@ function MobileNav() {
       open={open}
       onOpenChange={setOpen}
       side="left"
-      title="Hangar"
+      title={productName()}
       trigger={
         <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="Open navigation">
           <Menu aria-hidden="true" />
@@ -140,6 +141,17 @@ function MobileNav() {
   );
 }
 
+/**
+ * The licence notice in the footer. Under another product name it still
+ * says the Instance runs Hangar, so the notice stays visible.
+ */
+export function AppShellFooterText() {
+  const name = productName();
+  return name === defaultProductName
+    ? "Hangar is source-available under the Elastic License 2.0."
+    : `${name} runs Hangar, which is source-available under the Elastic License 2.0.`;
+}
+
 /** The global layout: top bar with name, search, navigation, Jobs and user menu, then the page. */
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useMe();
@@ -158,11 +170,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MobileNav />
           <Link
             to="/"
-            className="flex shrink-0 items-center gap-2 rounded-md font-semibold tracking-tight"
-            aria-label="Hangar home"
+            className="flex min-w-0 shrink-0 items-center gap-2 rounded-md font-semibold tracking-tight"
+            aria-label={`${productName()} home`}
           >
-            <Logo className="size-6" />
-            <span className="hidden sm:inline">Hangar</span>
+            <Logo className="size-6 shrink-0" />
+            <span className="hidden max-w-40 truncate sm:block lg:max-w-60">{productName()}</span>
           </Link>
           <nav aria-label="Main" className="hidden gap-0.5 md:flex">
             {nav.map((item) => (
@@ -195,7 +207,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
       <footer className="border-t border-line py-4">
         <p className="mx-auto max-w-[1440px] px-4 text-xs text-muted">
-          Hangar is source-available under the Elastic License 2.0.
+          <AppShellFooterText />
         </p>
       </footer>
     </div>

@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/robfig/cron/v3"
 
@@ -336,6 +338,8 @@ func (c *Config) validate(requireInstanceKey bool) error {
 
 	// ui
 	checkURL(&e, "ui.docs_url", c.UI.DocsURL, false)
+	checkLogoURL(&e, "ui.logo_url", c.UI.LogoURL)
+	checkProductName(&e, "ui.product_name", c.UI.ProductName)
 
 	// telemetry
 	if c.Telemetry.ServiceName == "" {
@@ -400,6 +404,40 @@ func checkURL(e *Errors, key, raw string, required bool) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		e.addf("%s %q must be an absolute http or https URL", key, raw)
+	}
+}
+
+// logoDataURI is the start of a data URI the web UI can show as an image.
+var logoDataURI = regexp.MustCompile(`^data:image/(png|jpeg|webp|svg\+xml)(;[a-z0-9=._+-]+)*,`)
+
+// checkLogoURL accepts an absolute https URL, which the UI's Content
+// Security Policy allows for images, or a data URI of an image.
+func checkLogoURL(e *Errors, key, raw string) {
+	if raw == "" {
+		return
+	}
+	if strings.HasPrefix(raw, "data:") {
+		if !logoDataURI.MatchString(raw) {
+			e.addf("%s must be a data URI of a PNG, JPEG, WebP or SVG image", key)
+		}
+		return
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		e.addf("%s %q must be an absolute https URL or a data URI of an image", key, raw)
+	}
+}
+
+// maxProductName is the longest ui.product_name, in characters, so the
+// name fits in the top bar.
+const maxProductName = 40
+
+func checkProductName(e *Errors, key, name string) {
+	if utf8.RuneCountInString(name) > maxProductName {
+		e.addf("%s must be at most %d characters", key, maxProductName)
+	}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		e.addf("%s must not contain control characters", key)
 	}
 }
 

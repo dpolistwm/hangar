@@ -217,6 +217,8 @@ Web UI.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `ui.docs_url`<br>`HANGAR_UI_DOCS_URL` | string | `https://hangar.page/` | Where the web UI's links to the documentation go, such as a docs mirror on an air-gapped network. The mirror must serve the same paths as https://hangar.page/. Empty removes the links. |
+| `ui.logo_url`<br>`HANGAR_UI_LOGO_URL` | string | `""` | An image the web UI shows in place of the Hangar mark: an absolute https URL, or a data URI of a PNG, JPEG, WebP or SVG image for a network without internet access. Empty keeps the Hangar mark. |
+| `ui.product_name`<br>`HANGAR_UI_PRODUCT_NAME` | string | `""` | The name the web UI shows next to the logo and in the browser tab, such as your company's name for this Instance. At most 40 characters. Empty keeps Hangar. |
 
 ## `webhooks`
 
