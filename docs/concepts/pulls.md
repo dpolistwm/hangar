@@ -30,4 +30,4 @@ After indexing a Commit, Hangar reads the files that name other Repos:
 | Model card `datasets` | Training datasets | `dataset` | No |
 | `modules.json`, `model_index.json` | sentence-transformers and diffusers components in other Repos | `code` | Yes |
 
-A Pull is not complete until its code Dependencies are, so `from_pretrained(..., trust_remote_code=True)` works offline right after it. Suggested Dependencies are listed on the Repo page and by `hangar info`, each with a one-click Pull.
+A Pull is not complete until its code Dependencies are, so `from_pretrained(..., trust_remote_code=True)` works offline right after it. Suggested Dependencies are listed on the Repo page and by `hangar info`, each with a one-click Pull. The Repo page lists code and an adapter's base model under **Needs**, because the Repo cannot load without them, and a card's `base_model` under **Based on**, because it says only where the model came from.
