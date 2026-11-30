@@ -1445,7 +1445,7 @@ components:
     # Session and users
     Me:
       type: object
-      required: [id, username, display_name, is_admin, has_password, orgs]
+      required: [id, username, display_name, is_admin, has_password, orgs, identities]
       properties:
         id: {type: string, format: uuid}
         username: {type: string}
@@ -1465,6 +1465,28 @@ components:
             Whether the user has a Hangar password. Users who sign in only
             with OIDC have none and cannot change it in Hangar.
         csrf_token: {type: string, description: Send as X-CSRF-Token on state-changing calls.}
+        last_login_at: {type: string, format: date-time, description: When the user last signed in, with any method.}
+        identities:
+          type: array
+          description: The OIDC providers linked to the account, oldest first.
+          items: {$ref: "#/components/schemas/LinkedIdentity"}
+        admin_from_provider:
+          type: string
+          description: >-
+            The ID of the OIDC provider whose `admin_groups` keep the user an
+            Instance admin at each sign-in, judged from the groups of their
+            last sign-in with it. Absent when the user is not an admin, or
+            when no configured provider's groups would make them one.
+    LinkedIdentity:
+      type: object
+      required: [id, provider, provider_name, linked_at]
+      properties:
+        id: {type: string, format: uuid, description: "The link's ID. One account can link more than one identity at the same provider."}
+        provider: {type: string, description: The provider ID.}
+        provider_name: {type: string, description: "The provider's name on the sign-in button, or its ID when it is no longer configured."}
+        email: {type: string, description: The email the provider gave at the last sign-in.}
+        linked_at: {type: string, format: date-time}
+        last_login_at: {type: string, format: date-time, description: The last sign-in with this provider.}
     MeUpdate:
       type: object
       properties:
@@ -1483,6 +1505,11 @@ components:
         name: {type: string}
         display_name: {type: string}
         role: {$ref: "#/components/schemas/Role"}
+        source:
+          type: string
+          enum: [manual, oidc]
+          description: How the user got the Role. `oidc` means a provider's `org_mappings` gave it, at every sign-in.
+        source_provider: {type: string, description: The OIDC provider ID when `source` is `oidc`.}
     LoginRequest:
       type: object
       required: [username, password]

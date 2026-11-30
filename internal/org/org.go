@@ -63,6 +63,11 @@ type Member struct {
 type Membership struct {
 	Org  Namespace
 	Role model.Role
+	// Source is how the User got the Role: SourceManual, or SourceOIDC
+	// when an OIDC provider's org_mappings gave it.
+	Source string
+	// SourceProvider is the OIDC provider ID when Source is SourceOIDC.
+	SourceProvider string
 }
 
 // Collaborator has a Role on one Repo.

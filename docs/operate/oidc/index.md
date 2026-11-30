@@ -44,6 +44,8 @@ Keep the variable in a secret, because it holds the client secret.
 - `org_mappings`: members of a group become Members of an Organisation with a Role. Hangar creates the Organisation if it does not exist.
 - `claims.groups`: the claim that lists groups. Some providers need a mapper or extra scope to include it; the provider pages say how.
 
+Users see on **Settings**, **Profile** which of their Roles come from a provider's groups, so they know that the Role changes at their next sign-in and not by hand. The page also lists each linked provider with the email it gave and when it was last used.
+
 ## Local accounts alongside OIDC
 
 With OIDC on, you can turn off password sign-in (`security.local_login: false`). The bootstrap admin can still sign in with a password, as a break-glass account if the provider is down.

@@ -983,7 +983,8 @@ export function createState(): MockState {
     email: "ada@example.com",
     is_admin: true,
     has_password: true,
-    orgs: [{ name: "ml-team", display_name: "ML team", role: "admin" }],
+    orgs: [{ name: "ml-team", display_name: "ML team", role: "admin", source: "manual" }],
+    identities: [],
     csrf_token: "mock-csrf-token",
   };
   const pullJob: S["Job"] = {

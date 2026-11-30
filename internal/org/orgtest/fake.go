@@ -256,7 +256,7 @@ func (f *Fake) MembershipsOf(_ context.Context, userID uuid.UUID) ([]org.Members
 	var out []org.Membership
 	for nsID, members := range f.members {
 		if m, ok := members[userID]; ok {
-			out = append(out, org.Membership{Org: *f.byID[nsID], Role: m.Role})
+			out = append(out, org.Membership{Org: *f.byID[nsID], Role: m.Role, Source: m.Source})
 		}
 	}
 	slices.SortFunc(out, func(a, b org.Membership) int { return strings.Compare(a.Org.Name, b.Org.Name) })

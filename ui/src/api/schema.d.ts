@@ -1999,6 +1999,35 @@ export interface components {
             has_password: boolean;
             /** @description Send as X-CSRF-Token on state-changing calls. */
             csrf_token?: string;
+            /**
+             * Format: date-time
+             * @description When the user last signed in
+             */
+            last_login_at?: string;
+            /** @description The OIDC providers linked to the account, oldest first. */
+            identities: components["schemas"]["LinkedIdentity"][];
+            /** @description The ID of the OIDC provider whose `admin_groups` keep the user an Instance admin at each sign-in, judged from the groups of their last sign-in with it. Absent when the user is not an admin, or when no configured provider's groups would make them one. */
+            admin_from_provider?: string;
+        };
+        LinkedIdentity: {
+            /**
+             * Format: uuid
+             * @description The link's ID. One account can link more than one identity at the same provider.
+             */
+            id: string;
+            /** @description The provider ID. */
+            provider: string;
+            /** @description The provider's name on the sign-in button, or its ID when it is no longer configured. */
+            provider_name: string;
+            /** @description The email the provider gave at the last sign-in. */
+            email?: string;
+            /** Format: date-time */
+            linked_at: string;
+            /**
+             * Format: date-time
+             * @description The last sign-in with this provider.
+             */
+            last_login_at?: string;
         };
         MeUpdate: {
             /** @description The name shown instead of the username, at most 100 bytes. An empty string clears it. */
@@ -2019,6 +2048,13 @@ export interface components {
             name: string;
             display_name?: string;
             role: components["schemas"]["Role"];
+            /**
+             * @description How the user got the Role. `oidc` means a provider's `org_mappings` gave it, at every sign-in.
+             * @enum {string}
+             */
+            source?: "manual" | "oidc";
+            /** @description The OIDC provider ID when `source` is `oidc`. */
+            source_provider?: string;
         };
         LoginRequest: {
             username: string;

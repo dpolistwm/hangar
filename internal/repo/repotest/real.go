@@ -157,7 +157,11 @@ func (n *DBNamespaces) MembershipsOf(ctx context.Context, userID uuid.UUID) ([]o
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, org.Membership{Org: *ns, Role: model.Role(m.Role)})
+		om := org.Membership{Org: *ns, Role: model.Role(m.Role), Source: m.Source}
+		if m.SourceProvider != nil {
+			om.SourceProvider = *m.SourceProvider
+		}
+		out = append(out, om)
 	}
 	return out, nil
 }

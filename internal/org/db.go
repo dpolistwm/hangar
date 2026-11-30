@@ -455,17 +455,23 @@ func (o *DBService) RemoveMember(ctx context.Context, orgName string, userID uui
 func (o *DBService) MembershipsOf(ctx context.Context, userID uuid.UUID) ([]Membership, error) {
 	var rows []struct {
 		nsRow
-		Role string `bun:"role"`
+		Role           string  `bun:"role"`
+		Source         string  `bun:"source"`
+		SourceProvider *string `bun:"source_provider"`
 	}
 	err := o.db.NewRaw(`SELECT n.id, n.name, n.kind, n.display_name, n.description, n.avatar_key, n.reserved_mirror,
-		n.created_at, n.updated_at, m.role FROM memberships AS m JOIN namespaces AS n ON n.id = m.org_namespace_id
+		n.created_at, n.updated_at, m.role, m.source, m.source_provider FROM memberships AS m JOIN namespaces AS n ON n.id = m.org_namespace_id
 		WHERE m.user_id = ? ORDER BY lower(n.name)`, userID).Scan(ctx, &rows)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Membership, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Membership{Org: *r.toNamespace(), Role: model.Role(r.Role)})
+		m := Membership{Org: *r.toNamespace(), Role: model.Role(r.Role), Source: r.Source}
+		if r.SourceProvider != nil {
+			m.SourceProvider = *r.SourceProvider
+		}
+		out = append(out, m)
 	}
 	return out, nil
 }

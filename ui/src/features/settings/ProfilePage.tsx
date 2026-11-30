@@ -9,12 +9,29 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { InlineError } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
 import { ApiError, fieldErrors, unwrap, unwrapEmpty } from "@/lib/problem";
 import { meKey, useMe } from "@/lib/session";
 
+/** A time as "3 days ago", with the exact time on hover. */
+function When({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} title={formatDateTime(iso)} className="tabular">
+      {relativeTime(iso)}
+    </time>
+  );
+}
+
+/** The name of a linked provider, or its ID when it is not linked. */
+function providerName(me: Me, id: string): string {
+  return me.identities.find((i) => i.provider === id)?.provider_name ?? id;
+}
+
 /**
- * The user's account: username and role, their display name and email,
- * their password, and linked sign-in providers (W8 8, 05-auth.md).
+ * The user's account: username, role and last sign-in, their
+ * Organisations, their display name and email, their password, and their
+ * sign-in providers (W8 8, 05-auth.md). Roles that a provider's groups give
+ * say so, because they change at the next sign-in, not by hand.
  */
 export function ProfilePage() {
   const me = useMe();
@@ -38,6 +55,9 @@ export function ProfilePage() {
   });
   const u = me.data;
   if (!u) return null;
+  const unlinked = (providers.data?.providers ?? []).filter(
+    (p) => !u.identities.some((i) => i.provider === p.id),
+  );
   return (
     <PageShell title="Profile" subtitle="Your account on this Instance.">
       {search.linked ? (
@@ -52,23 +72,80 @@ export function ProfilePage() {
         <dt className="text-muted">Username</dt>
         <dd className="font-mono">{u.username}</dd>
         <dt className="text-muted">Role</dt>
-        <dd>{u.is_admin ? <Badge tone="accent">Instance admin</Badge> : "User"}</dd>
+        <dd>
+          {u.is_admin ? <Badge tone="accent">Instance admin</Badge> : "User"}
+          {u.admin_from_provider ? (
+            <span className="ml-2 text-muted">
+              from your {providerName(u, u.admin_from_provider)} groups
+            </span>
+          ) : null}
+        </dd>
+        <dt className="text-muted">Last sign-in</dt>
+        <dd>{u.last_login_at ? <When iso={u.last_login_at} /> : "Never"}</dd>
       </dl>
+      {u.orgs.length ? (
+        <section aria-labelledby="orgs" className="max-w-xl space-y-2">
+          <h2 id="orgs" className="font-semibold">
+            Organisations
+          </h2>
+          <ul className="divide-y divide-line rounded-md border border-line text-sm">
+            {u.orgs.map((o) => (
+              <li key={o.name} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2">
+                <span className="font-medium">{o.display_name || o.name}</span>
+                <span className="text-muted">{o.role}</span>
+                {o.source === "oidc" && o.source_provider ? (
+                  <span className="text-xs text-muted">
+                    from your {providerName(u, o.source_provider)} groups
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <ProfileForm me={u} />
       <PasswordForm me={u} />
-      {providers.data?.providers.length ? (
-        <section aria-labelledby="linked" className="space-y-2">
+      {u.identities.length || unlinked.length ? (
+        <section aria-labelledby="linked" className="max-w-xl space-y-2">
           <h2 id="linked" className="font-semibold">
             Sign-in providers
           </h2>
-          <p className="text-sm text-muted">Link a provider to sign in with it as this account.</p>
-          <div className="flex flex-wrap gap-2">
-            {providers.data.providers.map((p) => (
-              <Button key={p.id} onClick={() => link.mutate(p.id)} disabled={link.isPending}>
-                Link {p.name}
-              </Button>
-            ))}
-          </div>
+          {u.identities.length ? (
+            <ul className="divide-y divide-line rounded-md border border-line text-sm">
+              {u.identities.map((i) => (
+                <li key={i.id} className="space-y-0.5 px-3 py-2">
+                  <p>
+                    <span className="font-medium">{i.provider_name}</span>
+                    {i.email ? <span className="ml-2 font-mono text-muted">{i.email}</span> : null}
+                  </p>
+                  <p className="text-xs text-muted">
+                    Linked {formatDate(i.linked_at)}.{" "}
+                    {i.last_login_at ? (
+                      <>
+                        Last used <When iso={i.last_login_at} />.
+                      </>
+                    ) : (
+                      "Not used yet."
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {unlinked.length ? (
+            <>
+              <p className="text-sm text-muted">
+                Link a provider to sign in with it as this account.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {unlinked.map((p) => (
+                  <Button key={p.id} onClick={() => link.mutate(p.id)} disabled={link.isPending}>
+                    Link {p.name}
+                  </Button>
+                ))}
+              </div>
+            </>
+          ) : null}
           <InlineError error={link.error} />
         </section>
       ) : null}
