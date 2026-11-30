@@ -215,6 +215,7 @@ func (c *Config) validate(requireInstanceKey bool) error {
 				e.addf("%s.role: %v", mw, err)
 			}
 		}
+		validateEmailDomainOrgs(&e, where+".email_domain_orgs", p.EmailDomainOrgs)
 	}
 
 	// upstreams
@@ -439,4 +440,33 @@ func (s ServerConfig) splitRole() bool { return s.Role == RoleWeb || s.Role == R
 func (s ServerConfig) missingSplitRoleKey() string {
 	return fmt.Sprintf("security.instance_key is required when server.role is %s: give every web and worker process the same base64-encoded 32-byte key "+
 		"(HANGAR_SECURITY_INSTANCE_KEY), for example one made with openssl rand -base64 32. Hangar generates a key only in role all", s.Role)
+}
+
+var emailDomainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
+
+func validateEmailDomainOrgs(e *Errors, where string, d EmailDomainOrgs) {
+	if !d.Enabled() && d.Role == "" {
+		return
+	}
+	if _, err := model.ParseRole(d.Role); err != nil {
+		e.addf("%s.role: %v", where, err)
+	}
+	if !d.Enabled() {
+		e.addf("%s.domains: list at least one domain, or leave email_domain_orgs out", where)
+	}
+	seen := map[string]bool{}
+	for i, domain := range d.Domains {
+		dw := fmt.Sprintf("%s.domains[%d]", where, i)
+		switch {
+		case !emailDomainRe.MatchString(domain):
+			e.addf("%s %q must be a lowercase domain such as example.com", dw, domain)
+		case seen[domain]:
+			e.addf("%s %q is listed twice", dw, domain)
+		default:
+			if err := model.ValidateNewNamespaceName(EmailDomainOrg(domain)); err != nil {
+				e.addf("%s %q gives no valid Organisation name: %v", dw, domain, err)
+			}
+		}
+		seen[domain] = true
+	}
 }

@@ -29,3 +29,21 @@ oidc:
 Entra sends group object IDs, not names, so use the IDs in `admin_groups` and `org_mappings`. `preferred_username` is the user principal name, such as `alice@example.com`. Hangar usernames cannot contain `@`, so if sign-in reports an invalid username, map `claims.username` to a claim without one, such as an optional `login_hint` or a custom claim with the user's alias.
 
 People in more than 200 groups get no `groups` claim in the token; give Hangar's application an assignment to the groups that matter, or use app roles.
+
+## Organisations from email domains
+
+Entra sends no `email_verified` claim, and Microsoft says the `email` claim "isn't guaranteed to be correct, and is mutable over time - never use it for authorization" ([ID token claims](https://learn.microsoft.com/entra/identity-platform/id-token-claims-reference), [optional claims](https://learn.microsoft.com/entra/identity-platform/optional-claims-reference)). For `email_domain_orgs`, use the optional claim `xms_edov` instead. Microsoft's [optional claims reference](https://learn.microsoft.com/entra/identity-platform/optional-claims-reference) describes it as follows: "An email is considered to be domain verified if it belongs to the tenant where the user account resides and the tenant admin has done verification of the domain. Also, the email must be from a Microsoft account (MSA), a Google account, or used for authentication using the one-time passcode (OTP) flow. Facebook and SAML/WS-Fed accounts **do not** have verified domains."
+
+1. Under **Token configuration**, **Add optional claim**, token type **ID**, add `email` and `xms_edov`. Microsoft returns `xms_edov` only together with `email`.
+2. Tell Hangar to read the verification from it:
+
+```yaml
+      claims: {username: preferred_username, email: email, name: name, groups: groups, email_verified: xms_edov}
+      email_domain_orgs:
+        role: read
+        domains: [example.com, example.com.br]
+```
+
+`claims.email_verified` also decides which emails Hangar trusts when it links a first sign-in to an existing User, so with `xms_edov` that check works for Entra too.
+
+Microsoft's description of `xms_edov` does not say plainly which kinds of account get `xms_edov: true`: members of your own tenant, or guests, who are users from other organisations invited to your tenant (the optional claim `acct` is `1` for them). So do not rely on it until you have read real ID tokens: sign in once as a member and once as a guest from each organisation, and check `email` and `xms_edov` in the token, for example by pasting the token into a JWT decoder such as [jwt.ms](https://jwt.ms). A user without `xms_edov: true` joins no Organisation by domain; give such users an Organisation with `org_mappings` and a group instead.

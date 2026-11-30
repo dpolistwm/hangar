@@ -30,7 +30,7 @@ function providerName(me: Me, id: string): string {
 /**
  * The user's account: username, role and last sign-in, their
  * Organisations, their display name and email, their password, and their
- * sign-in providers (W8 8, 05-auth.md). Roles that a provider's groups give
+ * sign-in providers (W8 8, 05-auth.md). Roles that a provider gives
  * say so, because they change at the next sign-in, not by hand.
  */
 export function ProfilePage() {
@@ -95,7 +95,7 @@ export function ProfilePage() {
                 <span className="text-muted">{o.role}</span>
                 {o.source === "oidc" && o.source_provider ? (
                   <span className="text-xs text-muted">
-                    from your {providerName(u, o.source_provider)} groups
+                    given by {providerName(u, o.source_provider)} at sign-in
                   </span>
                 ) : null}
               </li>

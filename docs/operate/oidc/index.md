@@ -43,8 +43,24 @@ Keep the variable in a secret, because it holds the client secret.
 - `admin_groups`: members of these groups become Instance admins on every sign-in, and stop being admins when they leave the group.
 - `org_mappings`: members of a group become Members of an Organisation with a Role. Hangar creates the Organisation if it does not exist.
 - `claims.groups`: the claim that lists groups. Some providers need a mapper or extra scope to include it; the provider pages say how.
+- `email_domain_orgs`: users whose verified email is on one of `domains` become Members of the Organisation named by the domain's first label, with `role`. Hangar creates the Organisation if it does not exist. See [Organisations from email domains](#organisations-from-email-domains).
 
-Users see on **Settings**, **Profile** which of their Roles come from a provider's groups, so they know that the Role changes at their next sign-in and not by hand. The page also lists each linked provider with the email it gave and when it was last used.
+Users see on **Settings**, **Profile** which of their Roles a provider gives at sign-in, so they know that the Role changes at their next sign-in and not by hand.
+
+### Organisations from email domains
+
+```yaml
+      email_domain_orgs:
+        role: read
+        domains: [example.com, example.com.br, example.org]
+```
+
+With this, `alice@example.com` and `bob@example.com.br` join the Organisation `example`, and `carol@example.org` joins it too: the name is the part of the domain before the first dot. Domains are matched exactly and in lowercase, so `sub.example.com` and `example.com.evil.io` match nothing. Each domain's first label must be a valid Organisation name that is not reserved; Hangar checks this at start-up.
+
+- Only a verified email counts: the provider must say so in `email_verified`, or in the claim that `claims.email_verified` names. An email the user can edit could otherwise put them in any Organisation.
+- The rule runs at every sign-in, together with `org_mappings`. When both give a Role in one Organisation, the higher one wins. A user whose email moves to another domain leaves the old Organisation at their next sign-in.
+- Memberships an admin granted by hand are never changed or removed.
+- A sign-in whose token has no groups claim, from a provider that has never sent one for that user, cannot tell which of the provider's Memberships came from groups. Hangar then adds the domain's Organisation and removes nothing; the next sign-in with a groups claim settles both rules. The page also lists each linked provider with the email it gave and when it was last used.
 
 ## Local accounts alongside OIDC
 
