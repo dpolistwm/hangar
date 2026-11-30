@@ -2104,7 +2104,7 @@ export interface components {
             display_name?: string;
             role: components["schemas"]["Role"];
             /**
-             * @description How the user got the Role. `oidc` means a provider's `org_mappings` gave it, at every sign-in.
+             * @description How the user got the Role. `oidc` means a provider's `org_mappings` or `email_domain_orgs` gave it, at every sign-in.
              * @enum {string}
              */
             source?: "manual" | "oidc";

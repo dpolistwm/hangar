@@ -96,7 +96,7 @@ const ada: Me = {
 };
 
 describe("ProfilePage", () => {
-  it("says which Roles come from a provider's groups, and when the user last signed in", async () => {
+  it("says which Roles a provider gives at sign-in, and when the user last signed in", async () => {
     renderProfile(ada, [{ id: "sso", name: "Company SSO" }]);
     expect(await screen.findByText("Instance admin")).toBeInTheDocument();
     expect(
@@ -109,10 +109,11 @@ describe("ProfilePage", () => {
     const orgs = within(screen.getByRole("region", { name: "Organisations" }));
     const items = orgs.getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("by-hand");
-    expect(items[0]).not.toHaveTextContent("groups");
+    expect(items[0]).not.toHaveTextContent("at sign-in");
     expect(items[1]).toHaveTextContent("ML team");
     expect(items[1]).toHaveTextContent("write");
-    expect(items[1]).toHaveTextContent("from your Company SSO groups");
+    expect(items[1]).toHaveTextContent("given by Company SSO at sign-in");
+    expect(items[1]).not.toHaveTextContent("groups");
   });
 
   it("lists linked providers with their last use, and offers only the others to link", async () => {

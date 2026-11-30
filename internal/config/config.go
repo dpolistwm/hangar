@@ -8,7 +8,11 @@
 // description printed by `hangar config reference`.
 package config
 
-import "time"
+import (
+	"slices"
+	"strings"
+	"time"
+)
 
 // Config is the whole Hangar configuration.
 type Config struct {
@@ -159,9 +163,10 @@ type OIDCProvider struct {
 	ClientID        string            `koanf:"client_id" json:"client_id" desc:"OAuth client ID."`
 	ClientSecret    string            `koanf:"client_secret" json:"client_secret" desc:"OAuth client secret. Leave empty for public clients." secret:"true"`
 	Scopes          []string          `koanf:"scopes" json:"scopes" desc:"Scopes to request."`
-	Claims          map[string]string `koanf:"claims" json:"claims" desc:"Claim names for username, email, name and groups."`
+	Claims          map[string]string `koanf:"claims" json:"claims" desc:"Claim names for username, email, email_verified, name and groups."`
 	AdminGroups     []string          `koanf:"admin_groups" json:"admin_groups" desc:"Members of these groups are Instance admins. Checked at every sign-in."`
 	OrgMappings     []OrgMapping      `koanf:"org_mappings" json:"org_mappings" desc:"Groups that grant Organisation Roles. Checked at every sign-in."`
+	EmailDomainOrgs EmailDomainOrgs   `koanf:"email_domain_orgs" json:"email_domain_orgs" desc:"Organisations given by the domain of a verified email. Checked at every sign-in."`
 	AutoCreateUsers bool              `koanf:"auto_create_users" json:"auto_create_users" desc:"Create a User on first sign-in."`
 	ProfileFields   []ProfileField    `koanf:"profile_fields" json:"profile_fields" desc:"Extra details shown on the user's profile, such as job title and department, each read from a claim. Copied at every sign-in."`
 	PictureURL      string            `koanf:"picture_url" json:"picture_url" desc:"A URL fetched at each sign-in with the user's access token for their profile picture, a PNG or JPEG image, such as Microsoft Graph's /v1.0/me/photo/$value. A picture the user uploads always wins."`
@@ -179,6 +184,37 @@ type OrgMapping struct {
 	Group string `koanf:"group" json:"group" desc:"Group claim value."`
 	Org   string `koanf:"org" json:"org" desc:"Organisation name."`
 	Role  string `koanf:"role" json:"role" desc:"read, write or admin."`
+}
+
+// EmailDomainOrgs makes each user whose verified email is on one of
+// Domains a Member, with Role, of the Organisation named by the domain's
+// first label: alice@cglab.com.br joins cglab.
+type EmailDomainOrgs struct {
+	Role    string   `koanf:"role" json:"role" desc:"read, write or admin."`
+	Domains []string `koanf:"domains" json:"domains" desc:"Email domains, in lowercase, such as example.com. The Organisation is the part before the first dot."`
+}
+
+// Enabled reports whether any domain is configured.
+func (e EmailDomainOrgs) Enabled() bool { return len(e.Domains) > 0 }
+
+// OrgFor returns the Organisation for an email, and false when the email
+// is not on one of the Domains.
+func (e EmailDomainOrgs) OrgFor(email string) (string, bool) {
+	at := strings.LastIndexByte(email, '@')
+	if at < 1 {
+		return "", false
+	}
+	domain := strings.ToLower(email[at+1:])
+	if !slices.Contains(e.Domains, domain) {
+		return "", false
+	}
+	return EmailDomainOrg(domain), true
+}
+
+// EmailDomainOrg is the Organisation name for a domain: its first label.
+func EmailDomainOrg(domain string) string {
+	name, _, _ := strings.Cut(domain, ".")
+	return name
 }
 
 // UpstreamConfig configures one Upstream.

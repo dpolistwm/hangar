@@ -561,3 +561,42 @@ func TestUIDarkLogo(t *testing.T) {
 	require.ErrorContains(t, cfg.Validate(), "ui.logo_url_dark needs ui.logo_url, the logo for the light theme",
 		"a dark logo alone would leave the light theme with the Hangar mark")
 }
+
+func TestEmailDomainOrgsLoadAndValidate(t *testing.T) {
+	env := append(validEnv(), `HANGAR_OIDC_PROVIDERS=[{"id":"entra","name":"Microsoft","issuer":"https://login.example.com/t/v2.0","client_id":"hangar",`+
+		`"claims":{"email_verified":"xms_edov"},`+
+		`"email_domain_orgs":{"role":"read","domains":["cglab.com","cglab.com.br","webmotors.com.br","carsales.au","cargroup.com","traderinteractive.com","encar.com","chileautos.cl"]}}]`)
+	cfg, err := config.Load(config.LoadOptions{Env: env})
+	require.NoError(t, err)
+	p := cfg.OIDC.Providers[0]
+	require.Equal(t, "read", p.EmailDomainOrgs.Role)
+	require.Len(t, p.EmailDomainOrgs.Domains, 8)
+	require.Equal(t, "xms_edov", p.Claims["email_verified"])
+	require.NoError(t, cfg.Validate())
+
+	for name, tc := range map[string]struct {
+		edo  config.EmailDomainOrgs
+		want string
+	}{
+		"bad role":             {config.EmailDomainOrgs{Role: "owner", Domains: []string{"cglab.com"}}, "email_domain_orgs.role"},
+		"no role":              {config.EmailDomainOrgs{Domains: []string{"cglab.com"}}, "email_domain_orgs.role"},
+		"role without domains": {config.EmailDomainOrgs{Role: "read"}, "email_domain_orgs.domains"},
+		"empty domain":         {config.EmailDomainOrgs{Role: "read", Domains: []string{""}}, "email_domain_orgs.domains[0]"},
+		"upper case":           {config.EmailDomainOrgs{Role: "read", Domains: []string{"CGLab.com"}}, "email_domain_orgs.domains[0]"},
+		"not a domain":         {config.EmailDomainOrgs{Role: "read", Domains: []string{"cglab"}}, "email_domain_orgs.domains[0]"},
+		"with an @":            {config.EmailDomainOrgs{Role: "read", Domains: []string{"@cglab.com"}}, "email_domain_orgs.domains[0]"},
+		"bad label":            {config.EmailDomainOrgs{Role: "read", Domains: []string{"-x.com"}}, "email_domain_orgs.domains[0]"},
+		"too short a name":     {config.EmailDomainOrgs{Role: "read", Domains: []string{"a.com"}}, "email_domain_orgs.domains[0]"},
+		"reserved name":        {config.EmailDomainOrgs{Role: "read", Domains: []string{"api.com"}}, "email_domain_orgs.domains[0]"},
+		"duplicate":            {config.EmailDomainOrgs{Role: "read", Domains: []string{"cglab.com", "cglab.com"}}, "email_domain_orgs.domains[1]"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := config.Load(config.LoadOptions{Env: validEnv()})
+			require.NoError(t, err)
+			cfg.OIDC.Providers = []config.OIDCProvider{{ID: "entra", Name: "Microsoft", Issuer: "https://a", ClientID: "c", EmailDomainOrgs: tc.edo}}
+			err = cfg.Validate()
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "oidc.providers[0]."+tc.want)
+		})
+	}
+}

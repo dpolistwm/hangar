@@ -86,12 +86,14 @@ OpenID Connect sign-in providers.
 | `oidc.providers[].client_id` | string |  | OAuth client ID. |
 | `oidc.providers[].client_secret` | string | `(secret)` | OAuth client secret. Leave empty for public clients. |
 | `oidc.providers[].scopes` | list of strings |  | Scopes to request. |
-| `oidc.providers[].claims` | map of strings |  | Claim names for username, email, name and groups. |
+| `oidc.providers[].claims` | map of strings |  | Claim names for username, email, email_verified, name and groups. |
 | `oidc.providers[].admin_groups` | list of strings |  | Members of these groups are Instance admins. Checked at every sign-in. |
 | `oidc.providers[].org_mappings` | list of objects |  | Groups that grant Organisation Roles. Checked at every sign-in. |
 | `oidc.providers[].org_mappings[].group` | string |  | Group claim value. |
 | `oidc.providers[].org_mappings[].org` | string |  | Organisation name. |
 | `oidc.providers[].org_mappings[].role` | string |  | read, write or admin. |
+| `oidc.providers[].email_domain_orgs.role` | string |  | read, write or admin. |
+| `oidc.providers[].email_domain_orgs.domains` | list of strings |  | Email domains, in lowercase, such as example.com. The Organisation is the part before the first dot. |
 | `oidc.providers[].auto_create_users` | bool |  | Create a User on first sign-in. |
 | `oidc.providers[].profile_fields` | list of objects |  | Extra details shown on the user's profile, such as job title and department, each read from a claim. Copied at every sign-in. |
 | `oidc.providers[].profile_fields[].label` | string |  | The label on the profile, such as Job title. |

@@ -20,8 +20,9 @@ type OrgMembershipView struct {
 	Name        string     `json:"name"`
 	DisplayName string     `json:"display_name,omitempty"`
 	Role        model.Role `json:"role"`
-	// Source is "manual", or "oidc" when a provider's org_mappings gave
-	// the Role; SourceProvider then names the provider.
+	// Source is "manual", or "oidc" when a provider's org_mappings or
+	// email_domain_orgs gave the Role; SourceProvider then names the
+	// provider.
 	Source         string `json:"source,omitempty"`
 	SourceProvider string `json:"source_provider,omitempty"`
 }

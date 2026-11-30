@@ -374,7 +374,7 @@ func mapClaims(cfg config.OIDCProvider, stored map[string]any) identityClaims {
 	c.Username = claimString(raw, claimName(cfg, "username", "preferred_username"))
 	c.Email = claimString(raw, claimName(cfg, "email", "email"))
 	c.Name = claimString(raw, claimName(cfg, "name", "name"))
-	switch v, _ := lookupClaim(raw, "email_verified"); t := v.(type) {
+	switch v, _ := lookupClaim(raw, claimName(cfg, "email_verified", "email_verified")); t := v.(type) {
 	case bool:
 		c.EmailVerified = t
 	case string:
@@ -697,6 +697,7 @@ func (o *OIDCService) signIn(ctx context.Context, cfg config.OIDCProvider, c ide
 		// claim, its absence now means "no groups", not "no groups claim".
 		if _, had := lookupClaim(ident.Claims, claimName(cfg, "groups", "groups")); had && !c.HasGroups {
 			c.HasGroups, c.Groups = true, nil
+			c.Raw[claimName(cfg, "groups", "groups")] = []any{}
 		}
 		if _, err := o.s.db.NewUpdate().Model((*db.Identity)(nil)).Where("id = ?", ident.ID).
 			Set("claims = ?", jsonClaims(c.Raw)).Set("email = ?", nullable(c.Email)).
@@ -843,17 +844,12 @@ func (o *OIDCService) createUser(ctx context.Context, cfg config.OIDCProvider, c
 	return nil, fmt.Errorf("%w: could not find a free username for %q", ErrConflict, base)
 }
 
-// applyGroups re-evaluates admin_groups and org_mappings. Providers whose
-// tokens carry no groups claim skip both.
 func (o *OIDCService) applyGroups(ctx context.Context, cfg config.OIDCProvider, c identityClaims, u *User) error {
-	if !c.HasGroups {
-		return nil
-	}
 	inGroup := func(g string) bool {
 		return slices.ContainsFunc(c.Groups, func(x string) bool { return x == g })
 	}
 	actor := model.System()
-	if len(cfg.AdminGroups) > 0 {
+	if c.HasGroups && len(cfg.AdminGroups) > 0 {
 		want := slices.ContainsFunc(cfg.AdminGroups, inGroup)
 		bootstrap := strings.EqualFold(u.Username, o.s.cfg.Security.BootstrapAdmin.Username)
 		if want != u.IsAdmin && (!bootstrap || want) {
@@ -865,22 +861,43 @@ func (o *OIDCService) applyGroups(ctx context.Context, cfg config.OIDCProvider, 
 			}
 		}
 	}
-	if len(cfg.OrgMappings) > 0 {
-		var want []org.OIDCMapping
-		for _, m := range cfg.OrgMappings {
-			if inGroup(m.Group) {
-				r, err := model.ParseRole(m.Role)
-				if err != nil {
-					return fmt.Errorf("org mapping for group %s: %w", m.Group, err)
-				}
-				want = append(want, org.OIDCMapping{Org: m.Org, Role: r})
-			}
+	if len(cfg.OrgMappings) == 0 && !cfg.EmailDomainOrgs.Enabled() {
+		return nil
+	}
+	var want []org.OIDCMapping
+	if len(cfg.OrgMappings) > 0 && !c.HasGroups {
+		if !cfg.EmailDomainOrgs.Enabled() {
+			return nil
 		}
-		if err := o.s.orgs.SyncOIDCMemberships(ctx, u.ID, cfg.ID, want, actor); err != nil {
+		current, err := o.s.orgs.MembershipsOf(ctx, u.ID)
+		if err != nil {
 			return err
 		}
+		for _, m := range current {
+			if m.Source == org.SourceOIDC && m.SourceProvider == cfg.ID {
+				want = append(want, org.OIDCMapping{Org: m.Org.Name, Role: m.Role})
+			}
+		}
 	}
-	return nil
+	for _, m := range cfg.OrgMappings {
+		if inGroup(m.Group) {
+			r, err := model.ParseRole(m.Role)
+			if err != nil {
+				return fmt.Errorf("org mapping for group %s: %w", m.Group, err)
+			}
+			want = append(want, org.OIDCMapping{Org: m.Org, Role: r})
+		}
+	}
+	if c.EmailVerified {
+		if name, ok := cfg.EmailDomainOrgs.OrgFor(c.Email); ok {
+			r, err := model.ParseRole(cfg.EmailDomainOrgs.Role)
+			if err != nil {
+				return fmt.Errorf("email_domain_orgs: %w", err)
+			}
+			want = append(want, org.OIDCMapping{Org: name, Role: r})
+		}
+	}
+	return o.s.orgs.SyncOIDCMemberships(ctx, u.ID, cfg.ID, want, actor)
 }
 
 // Unlink removes a provider from a User's account. A User without a
