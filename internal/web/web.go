@@ -33,6 +33,10 @@ type Options struct {
 	// LogoURL is the image the UI shows in place of the Hangar mark
 	// (ui.logo_url). Empty keeps the mark.
 	LogoURL string
+	// LogoURLDark is the image the UI shows instead of LogoURL when its
+	// theme is dark (ui.logo_url_dark). Empty, or without LogoURL, the UI
+	// shows LogoURL in both themes.
+	LogoURLDark string
 	// ProductName is the name the UI shows next to the logo and in the
 	// browser tab (ui.product_name). Empty keeps Hangar.
 	ProductName string
@@ -51,11 +55,12 @@ const NonceMeta = "csp-nonce"
 // documentation is (ui.docs_url). An empty content removes the UI's links.
 const DocsMeta = "docs-url"
 
-// LogoMeta and ProductNameMeta carry ui.logo_url and ui.product_name to the
-// UI. The server adds them only when they are set, so a page without them
-// shows the Hangar mark and name.
+// LogoMeta, LogoDarkMeta and ProductNameMeta carry ui.logo_url,
+// ui.logo_url_dark and ui.product_name to the UI. The server adds them only
+// when they are set, so a page without them shows the Hangar mark and name.
 const (
 	LogoMeta        = "logo-url"
+	LogoDarkMeta    = "logo-url-dark"
 	ProductNameMeta = "product-name"
 )
 
@@ -104,9 +109,13 @@ func metaElement(name, content string) string {
 // the head.
 func withMeta(index []byte, nonce string, opts Options) []byte {
 	logo, name := strings.TrimSpace(opts.LogoURL), strings.TrimSpace(opts.ProductName)
+	logoDark := strings.TrimSpace(opts.LogoURLDark)
 	m := metaElement(NonceMeta, nonce) + metaElement(DocsMeta, opts.DocsURL)
 	if logo != "" {
 		m += metaElement(LogoMeta, logo)
+		if logoDark != "" {
+			m += metaElement(LogoDarkMeta, logoDark)
+		}
 	}
 	if name != "" {
 		m += metaElement(ProductNameMeta, name)

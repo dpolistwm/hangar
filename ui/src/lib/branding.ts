@@ -20,3 +20,11 @@ export function productName(): string {
 export function logoUrl(): string | undefined {
   return metaContent("logo-url") || undefined;
 }
+
+/**
+ * The image shown instead of `logoUrl()` while Hangar's theme is dark
+ * (`ui.logo_url_dark`), or undefined when the light logo serves both themes.
+ */
+export function logoUrlDark(): string | undefined {
+  return metaContent("logo-url-dark") || undefined;
+}
