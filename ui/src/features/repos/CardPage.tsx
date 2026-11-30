@@ -1,26 +1,25 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { FilePlus, Pencil } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/api/client";
-import type { Dependency, Repo } from "@/api/types";
+import type { Repo } from "@/api/types";
 import { AppLink } from "@/components/AppLink";
 import { LazyMarkdown } from "@/components/content/LazyMarkdown";
 import { Button } from "@/components/ui/button";
 import { InfoBadge } from "@/components/ui/info-badge";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
-import { useToast } from "@/components/ui/toast";
 import { formatBytes, formatCompact, formatContext, formatCount, formatParams } from "@/lib/format";
 import { parseCardData, splitFrontMatter } from "@/lib/frontmatter";
 import { errorMessage, errorStatus, unwrap } from "@/lib/problem";
-import { blobPath, parseRepoId, type RepoKind, repoPath, resolveUrl, treePath } from "@/lib/repo";
+import { blobPath, type RepoKind, repoPath, resolveUrl, treePath } from "@/lib/repo";
 import { CardEditor } from "../datasets/CardEditor";
+import { formatName, QuantChips } from "./badges";
 import {
-  ArsenalBadge,
-  DependencyKindBadge,
-  DependencyPullBadge,
-  formatName,
-  QuantChips,
-} from "./badges";
+  DependenciesSection,
+  DependencyItem,
+  groupDependencies,
+  hasDependencies,
+} from "./dependencies";
 import {
   type RepoRef,
   repoKey,
@@ -32,7 +31,7 @@ import {
   useTextFile,
 } from "./hooks";
 import { sizeText } from "./RepoCard";
-import { useExternalImages, useUpstreams } from "./useInstance";
+import { useExternalImages } from "./useInstance";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -53,57 +52,6 @@ function SidebarSection({ title, children }: { title: string; children: React.Re
       </h2>
       {children}
     </section>
-  );
-}
-
-const kindLabels: Record<Dependency["kind"], string> = {
-  code: "Code",
-  base_model: "Base model",
-  adapter_base: "Adapter base",
-  card_base_model: "Base model",
-  dataset: "Dataset",
-};
-
-function DependencyItem({ dep, mirrorUpstream }: { dep: Dependency; mirrorUpstream?: string }) {
-  const toast = useToast();
-  const upstreams = useUpstreams(dep.arsenal !== "full");
-  const pull = useMutation({
-    mutationFn: async () => {
-      const upstream = mirrorUpstream ?? upstreams.data?.items[0]?.name;
-      if (!upstream) throw new Error("No Upstream is enabled. Ask an admin to enable one.");
-      return unwrap(
-        await api.POST("/pulls", {
-          body: { upstream, repo: dep.repo, type: dep.type, revision: dep.revision },
-        }),
-      );
-    },
-    onSuccess: () => toast(`Pull of ${dep.repo} started. Follow it in Jobs.`),
-    onError: (e) => toast(errorMessage(e), "danger"),
-  });
-  const id = parseRepoId(dep.repo, dep.type);
-  return (
-    <li className="space-y-1 py-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {id && dep.arsenal !== "none" ? (
-          <AppLink
-            href={repoPath(id.kind, id.ns, id.name)}
-            className="break-all font-mono text-sm hover:underline"
-          >
-            {dep.repo}
-          </AppLink>
-        ) : (
-          <span className="break-all font-mono text-sm">{dep.repo}</span>
-        )}
-        <DependencyKindBadge kind={dep.kind} label={kindLabels[dep.kind]} />
-        {dep.required ? <DependencyPullBadge required label="Required" /> : null}
-        <ArsenalBadge state={dep.arsenal} />
-      </div>
-      {dep.arsenal !== "full" && dep.kind !== "dataset" ? (
-        <Button size="sm" onClick={() => pull.mutate()} disabled={pull.isPending || pull.isSuccess}>
-          {pull.isSuccess ? "Pull started" : "Pull into arsenal"}
-        </Button>
-      ) : null}
-    </li>
   );
 }
 
@@ -265,32 +213,14 @@ function Sidebar({ repo, cardData }: { repo: Repo; cardData: Record<string, unkn
           </dl>
         </SidebarSection>
       ) : null}
-      {needs.length || (!isDataset && neededBy.length) ? (
+      {hasDependencies(groupDependencies(needs, neededBy), isDataset) ? (
         <SidebarSection title="Dependencies">
-          {needs.length ? (
-            <>
-              <h3 className="text-xs text-muted">Needs</h3>
-              <ul>
-                {needs.map((d) => (
-                  <DependencyItem
-                    key={`${d.kind}:${d.repo}`}
-                    dep={d}
-                    mirrorUpstream={repo.mirror_status?.upstream}
-                  />
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {!isDataset && neededBy.length ? (
-            <>
-              <h3 className="mt-2 text-xs text-muted">Needed by</h3>
-              <ul>
-                {neededBy.map((d) => (
-                  <DependencyItem key={`by:${d.repo}`} dep={d} />
-                ))}
-              </ul>
-            </>
-          ) : null}
+          <DependenciesSection
+            needs={needs}
+            neededBy={neededBy}
+            isDataset={isDataset}
+            mirrorUpstream={repo.mirror_status?.upstream}
+          />
         </SidebarSection>
       ) : null}
       {trainedOn.length ? (
