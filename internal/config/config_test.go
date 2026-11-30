@@ -484,3 +484,47 @@ func errString(err error) string {
 	}
 	return err.Error()
 }
+
+func TestUIBranding(t *testing.T) {
+	cfg, err := config.Load(config.LoadOptions{Env: validEnv()})
+	require.NoError(t, err)
+	require.Empty(t, cfg.UI.LogoURL, "the Hangar mark by default")
+	require.Empty(t, cfg.UI.ProductName, "Hangar by default")
+
+	for _, logo := range []string{
+		"https://cdn.example.com/logo.svg",
+		"data:image/png;base64,iVBORw0KGgo=",
+		"data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E",
+	} {
+		cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), "HANGAR_UI_LOGO_URL="+logo, "HANGAR_UI_PRODUCT_NAME=Acme Models")})
+		require.NoError(t, err)
+		require.NoError(t, cfg.Validate(), logo)
+		require.Equal(t, logo, cfg.UI.LogoURL)
+		require.Equal(t, "Acme Models", cfg.UI.ProductName)
+	}
+
+	for logo, msg := range map[string]string{
+		"http://cdn.example.com/logo.svg": `ui.logo_url "http://cdn.example.com/logo.svg" must be an absolute https URL or a data URI of an image`,
+		"/static/logo.svg":                `ui.logo_url "/static/logo.svg" must be an absolute https URL or a data URI of an image`,
+		"javascript:alert(1)":             `ui.logo_url "javascript:alert(1)" must be an absolute https URL or a data URI of an image`,
+		"data:text/html;base64,PGgxPg==":  "ui.logo_url must be a data URI of a PNG, JPEG, WebP or SVG image",
+		"data:image/gif;base64,R0lGODlh":  "ui.logo_url must be a data URI of a PNG, JPEG, WebP or SVG image",
+	} {
+		cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), "HANGAR_UI_LOGO_URL="+logo)})
+		require.NoError(t, err)
+		require.ErrorContains(t, cfg.Validate(), msg, logo)
+	}
+
+	cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), "HANGAR_UI_PRODUCT_NAME="+strings.Repeat("é", 40))})
+	require.NoError(t, err)
+	require.NoError(t, cfg.Validate(), "40 characters fit, counted as characters, not bytes")
+
+	cfg, err = config.Load(config.LoadOptions{Env: append(validEnv(), "HANGAR_UI_PRODUCT_NAME="+strings.Repeat("a", 41))})
+	require.NoError(t, err)
+	require.ErrorContains(t, cfg.Validate(), "ui.product_name must be at most 40 characters")
+
+	cfg, err = config.Load(config.LoadOptions{Env: validEnv()})
+	require.NoError(t, err)
+	cfg.UI.ProductName = "Acme\nModels"
+	require.ErrorContains(t, cfg.Validate(), "ui.product_name must not contain control characters")
+}

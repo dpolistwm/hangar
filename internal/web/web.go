@@ -30,6 +30,12 @@ type Options struct {
 	// DocsURL is where the UI's links to the documentation go. Empty
 	// removes them.
 	DocsURL string
+	// LogoURL is the image the UI shows in place of the Hangar mark
+	// (ui.logo_url). Empty keeps the mark.
+	LogoURL string
+	// ProductName is the name the UI shows next to the logo and in the
+	// browser tab (ui.product_name). Empty keeps Hangar.
+	ProductName string
 	// FS replaces the embedded build, for tests.
 	FS fs.FS
 }
@@ -44,6 +50,14 @@ const NonceMeta = "csp-nonce"
 // DocsMeta is the name of the meta element that tells the UI where the
 // documentation is (ui.docs_url). An empty content removes the UI's links.
 const DocsMeta = "docs-url"
+
+// LogoMeta and ProductNameMeta carry ui.logo_url and ui.product_name to the
+// UI. The server adds them only when they are set, so a page without them
+// shows the Hangar mark and name.
+const (
+	LogoMeta        = "logo-url"
+	ProductNameMeta = "product-name"
+)
 
 // CSP returns the Content Security Policy for UI pages: no inline scripts,
 // stylesheets from the same origin plus style elements carrying nonce, and
@@ -81,10 +95,29 @@ func newNonce() string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// withMeta adds the nonce and docs meta elements at the start of the head.
-func withMeta(index []byte, nonce, docsURL string) []byte {
-	meta := []byte(`<meta name="` + NonceMeta + `" content="` + nonce + `" />` +
-		`<meta name="` + DocsMeta + `" content="` + html.EscapeString(docsURL) + `" />`)
+// metaElement returns a meta element with an escaped content attribute.
+func metaElement(name, content string) string {
+	return `<meta name="` + name + `" content="` + html.EscapeString(content) + `" />`
+}
+
+// withMeta adds the nonce, docs and branding meta elements at the start of
+// the head.
+func withMeta(index []byte, nonce string, opts Options) []byte {
+	logo, name := strings.TrimSpace(opts.LogoURL), strings.TrimSpace(opts.ProductName)
+	m := metaElement(NonceMeta, nonce) + metaElement(DocsMeta, opts.DocsURL)
+	if logo != "" {
+		m += metaElement(LogoMeta, logo)
+	}
+	if name != "" {
+		m += metaElement(ProductNameMeta, name)
+	}
+	meta := []byte(m)
+	if name != "" {
+		// The browser tab shows the name before the UI starts, and on
+		// pages that set no title of their own.
+		index = bytes.Replace(index, []byte("<title>Hangar</title>"),
+			[]byte("<title>"+html.EscapeString(name)+"</title>"), 1)
+	}
 	i := bytes.Index(index, []byte("<head>"))
 	if i < 0 {
 		return append(meta, index...)
@@ -153,7 +186,7 @@ func Handler(opts Options) http.Handler {
 		h.Set("Permissions-Policy", PermissionsPolicy)
 		w.WriteHeader(http.StatusOK)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write(withMeta(index, nonce, opts.DocsURL))
+			_, _ = w.Write(withMeta(index, nonce, opts))
 		}
 	})
 }

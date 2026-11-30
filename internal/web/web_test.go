@@ -93,6 +93,35 @@ func TestDocsURLMeta(t *testing.T) {
 	require.Contains(t, rec.Body.String(), `<meta name="docs-url" content="" />`, "empty removes the UI's docs links")
 }
 
+func TestBrandingMeta(t *testing.T) {
+	index := fstest.MapFS{"index.html": {Data: []byte("<head></head>")}}
+	rec := serve(web.Handler(web.Options{FS: index}), http.MethodGet, "/")
+	require.NotContains(t, rec.Body.String(), `name="logo-url"`, "no logo element keeps the Hangar mark")
+	require.NotContains(t, rec.Body.String(), `name="product-name"`, "no name element keeps Hangar")
+
+	rec = serve(web.Handler(web.Options{
+		FS:          index,
+		LogoURL:     "https://cdn.example.com/logo.svg",
+		ProductName: `Acme "Models" <&>`,
+	}), http.MethodGet, "/")
+	body := rec.Body.String()
+	require.Contains(t, body, `<meta name="logo-url" content="https://cdn.example.com/logo.svg" />`)
+	require.Contains(t, body, `<meta name="product-name" content="Acme &#34;Models&#34; &lt;&amp;&gt;" />`, "the name cannot break out of the attribute")
+
+	titled := fstest.MapFS{"index.html": {Data: []byte("<head><title>Hangar</title></head>")}}
+	rec = serve(web.Handler(web.Options{FS: titled}), http.MethodGet, "/")
+	require.Contains(t, rec.Body.String(), "<title>Hangar</title>")
+	rec = serve(web.Handler(web.Options{FS: titled, ProductName: "Acme <Models>"}), http.MethodGet, "/")
+	require.Contains(t, rec.Body.String(), "<title>Acme &lt;Models&gt;</title>", "the tab shows the name before the UI starts")
+	require.NotContains(t, rec.Body.String(), "<title>Hangar</title>")
+
+	rec = serve(web.Handler(web.Options{FS: titled, ProductName: "   ", LogoURL: " "}), http.MethodGet, "/")
+	body = rec.Body.String()
+	require.Contains(t, body, "<title>Hangar</title>", "a blank name keeps Hangar, as the UI does")
+	require.NotContains(t, body, `name="product-name"`)
+	require.NotContains(t, body, `name="logo-url"`)
+}
+
 func TestCSPWithoutNonce(t *testing.T) {
 	csp := web.CSP(nil, "")
 	require.Contains(t, csp, "style-src 'self';")

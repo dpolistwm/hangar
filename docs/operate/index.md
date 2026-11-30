@@ -12,5 +12,6 @@ Running Hangar for yourself or for many people.
 - [OIDC](oidc/index.md): sign-in through your identity provider.
 - [TLS and reverse proxies](proxies.md).
 - [Observability](observability.md): traces, metrics, logs and dashboards.
+- [Branding](branding.md): your own logo and name in the web UI.
 - [Backup and restore](backup.md), [upgrades](upgrades.md), [security hardening](security.md) and [troubleshooting](troubleshooting.md).
 - [Uninstall](uninstall.md), and [where Hangar keeps data](../concepts/data.md).

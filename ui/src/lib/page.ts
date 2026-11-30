@@ -1,16 +1,21 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { productName } from "./branding";
 
-/** The browser tab's text for a page: "Tokens · Hangar", or "Hangar" alone. */
+/**
+ * The browser tab's text for a page: "Tokens · Hangar", or "Hangar" alone,
+ * with the Instance's product name in place of Hangar when it sets one.
+ */
 export function documentTitle(page?: string): string {
   const name = page?.trim();
-  return name ? `${name} · Hangar` : "Hangar";
+  const product = productName();
+  return name ? `${name} · ${product}` : product;
 }
 
 /**
  * Sets the browser tab's text while the page is shown, so each page has a
  * title that says what it is (WCAG 2.4.2) and screen readers announce it.
- * Going back to "Hangar" on unmount covers pages that do not set one.
+ * Going back to the product name alone on unmount covers pages that do not set one.
  */
 export function useDocumentTitle(page?: string): void {
   useEffect(() => {

@@ -1,8 +1,16 @@
+import { logoUrl } from "@/lib/branding";
+import { cn } from "@/lib/utils";
+
 /**
- * Hangar's mark: a hangar door with the bay line across it. Decorative,
- * because every use sits next to the word Hangar.
+ * The Instance's logo: the image in `ui.logo_url` when it is set, otherwise
+ * Hangar's mark, a hangar door with the bay line across it. Decorative,
+ * because every use sits next to the product name or a label.
  */
 export function Logo({ className }: { className?: string }) {
+  const src = logoUrl();
+  if (src) {
+    return <img src={src} alt="" className={cn("object-contain", className)} />;
+  }
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
       <path
