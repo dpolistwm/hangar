@@ -96,6 +96,7 @@ OpenID Connect sign-in providers.
 | `oidc.providers[].profile_fields` | list of objects |  | Extra details shown on the user's profile, such as job title and department, each read from a claim. Copied at every sign-in. |
 | `oidc.providers[].profile_fields[].label` | string |  | The label on the profile, such as Job title. |
 | `oidc.providers[].profile_fields[].claim` | string |  | The claim to read, following dots into nested objects. |
+| `oidc.providers[].picture_url` | string |  | A URL fetched at each sign-in with the user's access token for their profile picture, a PNG or JPEG image, such as Microsoft Graph's /v1.0/me/photo/$value. A picture the user uploads always wins. |
 | `oidc.providers[].profile_url` | string |  | A URL fetched once at each sign-in with the user's access token, for profile_fields that the ID token and userinfo leave out, such as Microsoft Graph's /v1.0/me. Its JSON object is read only for profile_fields. |
 
 ## `upstreams`

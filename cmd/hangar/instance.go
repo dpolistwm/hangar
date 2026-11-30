@@ -21,6 +21,7 @@ import (
 	"github.com/hangar-hub/hangar/internal/api/gen"
 	"github.com/hangar-hub/hangar/internal/audit"
 	"github.com/hangar-hub/hangar/internal/auth"
+	"github.com/hangar-hub/hangar/internal/avatar"
 	"github.com/hangar-hub/hangar/internal/blob"
 	"github.com/hangar-hub/hangar/internal/blob/backends"
 	"github.com/hangar-hub/hangar/internal/collections"
@@ -165,6 +166,7 @@ func newInstance(ctx context.Context, cfg *config.Config, tel *telemetry.Telemet
 	in.orgs = org.NewDB(d, in.audit)
 	in.registry = upstream.NewRegistry(d, in.sealer, in.audit)
 	in.auth, err = auth.New(auth.Options{DB: d, Config: cfg, Orgs: in.orgs, Audit: in.audit, Instruments: inst, Log: in.log,
+		Avatars:   avatar.New(d, func() blob.Store { return in.blobs }),
 		Upstreams: in.registry})
 	if err != nil {
 		return nil, err

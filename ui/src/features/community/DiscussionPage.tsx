@@ -147,7 +147,11 @@ export function DiscussionPage({
       </ol>
       {r?.permissions?.discuss ? (
         <div className="flex items-start gap-3">
-          {me.data ? <Avatar name={me.data.username} /> : <span className="size-7 shrink-0" />}
+          {me.data ? (
+            <Avatar name={me.data.username} src={me.data.avatar_url} />
+          ) : (
+            <span className="size-7 shrink-0" />
+          )}
           <form
             className="min-w-0 flex-1 space-y-2"
             onSubmit={(e) => {

@@ -48,3 +48,13 @@ Entra does not put job title, department or office in tokens. Hangar can read th
 ```
 
 See [Profile details](index.md#profile-details).
+
+## Profile pictures
+
+With the same `User.Read` permission, Hangar can import each user's Microsoft 365 photo at sign-in, for users who have not uploaded their own:
+
+```yaml
+      picture_url: https://graph.microsoft.com/v1.0/me/photos/240x240/$value
+```
+
+Users without a photo get a 404 from Graph, and keep their initial. See [Profile pictures](index.md#profile-pictures).

@@ -56,7 +56,7 @@ function UserMenu() {
     <MenuRoot>
       <MenuTrigger asChild>
         <Button variant="ghost" size="sm" aria-label={`Account menu for ${user.username}`}>
-          <Avatar name={user.username} size="sm" />
+          <Avatar name={user.username} src={user.avatar_url} size="sm" />
         </Button>
       </MenuTrigger>
       <MenuContent>

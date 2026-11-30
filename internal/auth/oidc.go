@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/hangar-hub/hangar/internal/audit"
+	"github.com/hangar-hub/hangar/internal/avatar"
 	"github.com/hangar-hub/hangar/internal/config"
 	"github.com/hangar-hub/hangar/internal/db"
 	"github.com/hangar-hub/hangar/internal/model"
@@ -472,12 +474,32 @@ func (o *OIDCService) callback(ctx context.Context, c OIDCCallback) (*CallbackRe
 			o.s.log.WarnContext(ctx, "OIDC userinfo request failed", "provider", providerID, "error", err)
 		}
 	}
-	o.addProfile(ctx, hctx, p.cfg, tok, raw)
+	pctx, cancelProfile := o.optionalFetchContext(ctx)
+	o.addProfile(ctx, pctx, p.cfg, tok, raw)
+	cancelProfile()
 	claims := mapClaims(p.cfg, raw)
 	if claims.Subject == "" {
 		return nil, errors.New("the ID token has no subject")
 	}
-	return o.signIn(ctx, p.cfg, claims, st)
+	res, err := o.signIn(ctx, p.cfg, claims, st)
+	if err != nil {
+		return nil, err
+	}
+	picCtx, cancelPicture := o.optionalFetchContext(ctx)
+	defer cancelPicture()
+	o.importPicture(ctx, picCtx, p.cfg, tok, res.User)
+	return res, nil
+}
+
+// optionalFetchTimeout bounds each optional fetch at sign-in (profile_url,
+// picture_url) on its own, so a slow one cannot use up the time of the
+// other or of the token exchange.
+var optionalFetchTimeout = 10 * time.Second
+
+// optionalFetchContext returns a context for one optional fetch, with the
+// provider HTTP client and its own deadline.
+func (o *OIDCService) optionalFetchContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(oidc.ClientContext(ctx, o.s.client), optionalFetchTimeout)
 }
 
 // ProfileClaimsKey is the claim under which Hangar stores the profile_fields
@@ -527,12 +549,27 @@ func (o *OIDCService) addProfile(ctx, hctx context.Context, cfg config.OIDCProvi
 
 // fetchProfile reads a JSON object from profileURL with the access token.
 func (o *OIDCService) fetchProfile(ctx context.Context, profileURL, accessToken string) (map[string]any, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, profileURL, nil)
+	body, err := o.fetchWithToken(ctx, "profile", profileURL, accessToken, "application/json", maxProfileBytes)
 	if err != nil {
 		return nil, err
 	}
+	out := map[string]any{}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, errors.New("the profile is not a JSON object")
+	}
+	return out, nil
+}
+
+// fetchWithToken GETs target with the access token and returns at most limit
+// bytes of a 200 answer. what names the URL in errors ("profile",
+// "picture"). Errors never quote the response.
+func (o *OIDCService) fetchWithToken(ctx context.Context, what, target, accessToken, accept string, limit int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, fmt.Errorf("the %s URL is not valid", what)
+	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	// Never follow a redirect: it could carry the access token to another
 	// port, host or scheme than the one the configuration names.
 	client := *o.s.client
@@ -542,24 +579,51 @@ func (o *OIDCService) fetchProfile(ctx context.Context, profileURL, accessToken 
 		// The transport's error text can quote the response, such as a
 		// Location header the endpoint filled with the token, so it is not
 		// passed on to the log.
-		return nil, errors.New("the profile URL could not be reached")
+		return nil, fmt.Errorf("the %s URL could not be reached", what)
 	}
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("the profile URL answered %d", res.StatusCode)
+		return nil, fmt.Errorf("the %s URL answered %d", what, res.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, maxProfileBytes+1))
+	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
-		return nil, errors.New("the profile could not be read")
+		return nil, fmt.Errorf("the %s could not be read", what)
 	}
-	if len(body) > maxProfileBytes {
-		return nil, fmt.Errorf("the profile is larger than %d bytes", maxProfileBytes)
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("the %s is larger than %d bytes", what, limit)
 	}
-	out := map[string]any{}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, errors.New("the profile is not a JSON object")
+	return body, nil
+}
+
+// importPicture fetches the provider's picture_url with the access token
+// and makes it the user's avatar, unless they uploaded their own. Any
+// failure keeps the current picture and sign-in going.
+func (o *OIDCService) importPicture(ctx, hctx context.Context, cfg config.OIDCProvider, tok *oauth2.Token, u *User) {
+	if cfg.PictureURL == "" || o.s.avatars == nil || tok.AccessToken == "" || u == nil {
+		return
 	}
-	return out, nil
+	if src, err := o.s.avatars.Source(ctx, u.NamespaceID); err != nil || src == avatar.SourceUpload {
+		return
+	}
+	body, err := o.fetchWithToken(hctx, "picture", cfg.PictureURL, tok.AccessToken, "image/png, image/jpeg", avatar.MaxUploadBytes)
+	if err != nil {
+		o.s.log.WarnContext(ctx, "OIDC picture request failed", "provider", cfg.ID, "error", err)
+		return
+	}
+	img, err := avatar.Process(ctx, bytes.NewReader(body))
+	if err != nil {
+		o.s.log.WarnContext(ctx, "OIDC picture is not usable", "provider", cfg.ID, "error", err)
+		return
+	}
+	changed, err := o.s.avatars.Set(ctx, u.NamespaceID, img, avatar.SourceOIDC)
+	if err != nil {
+		o.s.log.WarnContext(ctx, "store the OIDC picture", "provider", cfg.ID, "error", err)
+		return
+	}
+	if changed {
+		o.s.record(ctx, audit.Event{Action: audit.UserProfileChanged, Actor: model.System(), TargetType: "user", TargetID: u.Username,
+			Data: map[string]any{"fields": []string{"avatar"}, "source": avatar.SourceOIDC, "provider": cfg.ID}})
+	}
 }
 
 // maxProfileValue is the longest profile field value Hangar keeps, in

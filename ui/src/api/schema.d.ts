@@ -28,6 +28,30 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set my profile picture
+         * @description Sets the signed-in user's profile picture from a PNG or JPEG image of at most 2 MB, 16 megapixels and 8192 pixels on a side, with 8-bit colour. Hangar scales it down to at most 512 pixels on the longest side and encodes it again, which drops metadata such as a photo's location. Any other content, or a broken image, gets 422; a larger body gets 413. A picture set here is never replaced by one imported from an OIDC provider's `picture_url`. Session callers need the `X-CSRF-Token` header, and Token callers need the `write` scope.
+         */
+        put: operations["setMyAvatar"];
+        post?: never;
+        /**
+         * Remove my profile picture
+         * @description Removes the signed-in user's profile picture, uploaded or imported. An OIDC provider's `picture_url` may import one again at the next sign-in. Session callers need the `X-CSRF-Token` header, and Token callers need the `write` scope.
+         */
+        delete: operations["removeMyAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -1274,6 +1298,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/avatars/{ns}/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a profile picture
+         * @description Serves the avatar that a Namespace's `avatar_url` names. The version changes with the picture, so the answer can be cached for good; an old version gets 404. Avatars follow `security.anonymous_read`, as Namespace profiles do.
+         */
+        get: operations["getAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs": {
         parameters: {
             query?: never;
@@ -1990,7 +2034,10 @@ export interface components {
             username: string;
             display_name: string;
             email?: string;
+            /** @description Where to load the user's profile picture, relative to the Instance. Absent without one. */
             avatar_url?: string;
+            /** @description Where the picture came from: `upload` for one the user set, `oidc` for one imported from a provider's `picture_url` at sign-in. */
+            avatar_source?: string;
             is_admin: boolean;
             orgs: components["schemas"]["OrgMembership"][];
             /** @description An email address the user asked for that waits for its confirmation link. It is not the user's email until then. */
@@ -3244,6 +3291,53 @@ export interface operations {
                 "application/json": components["schemas"]["MeUpdate"];
             };
         };
+        responses: {
+            /** @description The updated user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setMyAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description The updated user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeMyAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description The updated user. */
             200: {
@@ -5121,6 +5215,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Namespace"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Namespace name. */
+                ns: components["parameters"]["Ns"];
+                /** @description The last part of `avatar_url`. */
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
                 };
             };
             default: components["responses"]["Problem"];

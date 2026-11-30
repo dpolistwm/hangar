@@ -368,6 +368,12 @@ func TestGCStagingAndAbandonedUploads(t *testing.T) {
 		f.blob("tmp/new", f.now.Add(-time.Hour))
 		f.blob("exports/old.zip", f.now.Add(-48*time.Hour))
 		f.blob("avatars/keep", f.now.Add(-1000*time.Hour))
+		f.blob("avatars/orphan", f.now.Add(-48*time.Hour))
+		f.blob("avatars/young-orphan", f.now.Add(-time.Hour))
+		keep := "avatars/keep"
+		owner := &db.Namespace{ID: db.NewID(), Name: "ada", Kind: "user", AvatarKey: &keep}
+		_, err := f.db.NewInsert().Model(owner).Exec(ctx)
+		require.NoError(t, err)
 
 		abandoned, err := f.store.CreateMultipart(ctx, "lfs/sha256/ab/an/abandoned")
 		require.NoError(t, err)
@@ -388,6 +394,7 @@ func TestGCStagingAndAbandonedUploads(t *testing.T) {
 		r, err := f.collector().Run(ctx, gc.ScopeAll, nil)
 		require.NoError(t, err)
 		require.Equal(t, 3, r.StagingBlobsDeleted)
+		require.Equal(t, 1, r.OrphanAvatarsDeleted)
 		require.Equal(t, 1, r.UploadsAborted)
 		_, err = os.Stat(filepath.Join(staging, "put-crashed"))
 		require.ErrorIs(t, err, os.ErrNotExist, "a partial write older than the staging age is swept")
@@ -396,7 +403,9 @@ func TestGCStagingAndAbandonedUploads(t *testing.T) {
 		require.False(t, f.exists("tmp/old"))
 		require.True(t, f.exists("tmp/new"))
 		require.False(t, f.exists("exports/old.zip"))
-		require.True(t, f.exists("avatars/keep"))
+		require.True(t, f.exists("avatars/keep"), "a Namespace's avatar is kept, however old")
+		require.False(t, f.exists("avatars/orphan"), "an avatar no Namespace names goes")
+		require.True(t, f.exists("avatars/young-orphan"), "a fresh one may be mid-change")
 		_, err = f.store.ListParts(ctx, "lfs/sha256/ab/an/abandoned", abandoned)
 		require.ErrorIs(t, err, blob.ErrNotFound)
 		_, err = f.store.ListParts(ctx, "lfs/sha256/tr/ac/tracked", tracked)

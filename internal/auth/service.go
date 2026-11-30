@@ -22,6 +22,7 @@ import (
 	"golang.org/x/crypto/hkdf"
 
 	"github.com/hangar-hub/hangar/internal/audit"
+	"github.com/hangar-hub/hangar/internal/avatar"
 	"github.com/hangar-hub/hangar/internal/config"
 	"github.com/hangar-hub/hangar/internal/db"
 	"github.com/hangar-hub/hangar/internal/httpx"
@@ -54,6 +55,9 @@ type Options struct {
 	HTTPClient *http.Client
 	// Now returns the current time. Nil means time.Now.
 	Now func() time.Time
+	// Avatars stores profile pictures. Nil turns off setting them, and
+	// importing them from OIDC providers.
+	Avatars *avatar.Service
 }
 
 // UpstreamLookup finds an Upstream's ID by its name (such as
@@ -68,6 +72,7 @@ type UpstreamLookup interface {
 type Service struct {
 	db      *db.DB
 	cfg     *config.Config
+	avatars *avatar.Service
 	orgs    *org.DBService
 	audit   audit.Recorder
 	inst    *telemetry.Instruments
@@ -130,7 +135,7 @@ func New(opts Options) (*Service, error) {
 	}
 	s := &Service{
 		db: opts.DB, cfg: opts.Config, orgs: opts.Orgs, audit: opts.Audit, inst: opts.Instruments,
-		log: opts.Log, now: opts.Now, sealer: sealer, client: opts.HTTPClient, upstream: opts.Upstreams,
+		log: opts.Log, now: opts.Now, sealer: sealer, client: opts.HTTPClient, upstream: opts.Upstreams, avatars: opts.Avatars,
 		jwtKey: deriveKey(key, "hangar ollama registry jwt v1"), csrfKey: deriveKey(key, "hangar csrf v1"),
 		challengeKey: deriveKey(key, "hangar ollama key challenge v1"),
 	}

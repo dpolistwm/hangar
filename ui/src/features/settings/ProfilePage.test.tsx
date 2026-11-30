@@ -6,9 +6,11 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Me } from "@/api/types";
+import { Avatar } from "@/components/ui/avatar";
 import { meKey } from "@/lib/session";
 import { ProfilePage } from "./ProfilePage";
 
@@ -20,12 +22,30 @@ afterEach(() => {
 const hour = 3600_000;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-function renderProfile(me: Me, providers: { id: string; name: string }[]) {
-  vi.stubGlobal("fetch", async (input: Request) => {
-    if (new URL(input.url).pathname.endsWith("/auth/providers")) {
+type Call = { method: string; path: string; type: string | null; size: number };
+
+function renderProfile(
+  me: Me,
+  providers: { id: string; name: string }[],
+  answer: (call: Call) => Response | undefined = () => undefined,
+) {
+  const calls: Call[] = [];
+  vi.stubGlobal("fetch", async (input: Request | string, init?: RequestInit) => {
+    const req =
+      typeof input === "string" ? new Request(new URL(input, "http://hangar.test"), init) : input;
+    const path = new URL(req.url).pathname;
+    const body = await req.arrayBuffer();
+    const call = {
+      method: req.method,
+      path,
+      type: req.headers.get("Content-Type"),
+      size: body.byteLength,
+    };
+    calls.push(call);
+    if (path.endsWith("/auth/providers")) {
       return Response.json({ local: true, registration: "closed", providers });
     }
-    return new Response(null, { status: 204 });
+    return answer(call) ?? new Response(null, { status: 204 });
   });
   const qc = new QueryClient();
   qc.setQueryData(meKey, me);
@@ -44,6 +64,7 @@ function renderProfile(me: Me, providers: { id: string; name: string }[]) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return calls;
 }
 
 const ada: Me = {
@@ -159,5 +180,72 @@ describe("ProfilePage", () => {
     expect(screen.getByText("Last sign-in").nextElementSibling).toHaveTextContent("Never");
     expect(screen.queryByRole("region", { name: "Organisations" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Sign-in providers" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Avatar", () => {
+  it("shows the picture when there is one, and the initial otherwise", () => {
+    const { container, rerender } = render(<Avatar name="ada" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container).toHaveTextContent("a");
+    rerender(<Avatar name="ada" src="/api/hangar/v1/avatars/ada/1.png" />);
+    const img = container.querySelector("img");
+    expect(img).toHaveAttribute("src", "/api/hangar/v1/avatars/ada/1.png");
+    expect(img).toHaveAttribute("alt", "");
+  });
+});
+
+describe("ProfilePage picture", () => {
+  it("uploads a picture as its own content type and shows the result", async () => {
+    const withPicture: Me = {
+      ...ada,
+      avatar_url: "/api/hangar/v1/avatars/ada/abc.png",
+      avatar_source: "upload",
+    };
+    const calls = renderProfile({ ...ada, avatar_url: undefined }, [], (c) =>
+      c.method === "PUT" ? Response.json(withPicture) : undefined,
+    );
+    const section = within(await screen.findByRole("region", { name: "Picture" }));
+    expect(section.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    const file = new File([new Uint8Array(10)], "me.png", { type: "image/png" });
+    await userEvent.upload(document.getElementById("picture-file") as HTMLInputElement, file);
+    expect(await section.findByRole("button", { name: "Remove" })).toBeInTheDocument();
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put).toEqual({
+      method: "PUT",
+      path: "/api/hangar/v1/me/avatar",
+      type: "image/png",
+      size: 10,
+    });
+    expect(section.getByRole("presentation")).toHaveAttribute("src", withPicture.avatar_url);
+    expect(section.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+  });
+
+  it("says where an imported picture came from, and removes it", async () => {
+    const calls = renderProfile(
+      { ...ada, avatar_url: "/api/hangar/v1/avatars/ada/x.jpg", avatar_source: "oidc" },
+      [],
+      (c) => (c.method === "DELETE" ? Response.json({ ...ada, avatar_url: undefined }) : undefined),
+    );
+    const section = within(await screen.findByRole("region", { name: "Picture" }));
+    expect(section.getByText(/From your sign-in provider/)).toBeInTheDocument();
+    await userEvent.click(section.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(section.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument(),
+    );
+    expect(section.queryByText(/From your sign-in provider/)).not.toBeInTheDocument();
+    expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith("/me/avatar"))).toBe(true);
+  });
+
+  it("shows the server's reason when a picture is refused", async () => {
+    renderProfile(ada, [], (c) =>
+      c.method === "PUT"
+        ? Response.json({ detail: "The picture must be a PNG or JPEG image." }, { status: 422 })
+        : undefined,
+    );
+    await screen.findByRole("region", { name: "Picture" });
+    const file = new File(["<svg/>"], "me.png", { type: "image/png" });
+    await userEvent.upload(document.getElementById("picture-file") as HTMLInputElement, file);
+    expect(await screen.findByText("The picture must be a PNG or JPEG image.")).toBeInTheDocument();
   });
 });

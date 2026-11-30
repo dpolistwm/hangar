@@ -61,6 +61,12 @@ Hangar reads each claim from the ID token and userinfo first. Many providers lea
 
 Values are copied at every sign-in, shortened to 200 characters, and shown only to the user themselves, from the provider they signed in with last. A provider can set up to 10 fields. `claims` cannot read `hangar:profile`, where Hangar keeps the values from `profile_url`.
 
+## Profile pictures
+
+Users can upload a picture under **Settings**, **Profile**: a PNG or JPEG image of at most 2 MB and 16 megapixels, with 8-bit colour, which Hangar shrinks to 512 pixels and encodes again, dropping metadata such as a photo's location.
+
+`picture_url` imports the picture from the provider instead, for users who have not uploaded one. Hangar calls it at each sign-in with the user's access token, without following redirects, and expects a PNG or JPEG image. A picture the user uploads always wins, and the import stops; if they remove it, the next sign-in imports again. A failed call keeps the current picture and does not stop sign-in.
+
 ## Local accounts alongside OIDC
 
 With OIDC on, you can turn off password sign-in (`security.local_login: false`). The bootstrap admin can still sign in with a password, as a break-glass account if the provider is down.

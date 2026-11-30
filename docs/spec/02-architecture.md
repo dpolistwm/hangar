@@ -138,7 +138,7 @@ All tables have `created_at` and `updated_at` (UTC). IDs are UUIDv7 unless state
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `namespaces` | Users and Organisations share one name space | `name` (unique, case-insensitive), `kind` (`user`, `org`), `display_name`, `avatar_key`, `reserved_mirror` (bool, set when created by a Pull) |
+| `namespaces` | Users and Organisations share one name space | `name` (unique, case-insensitive), `kind` (`user`, `org`), `display_name`, `avatar_key`, `avatar_source` (`upload` or `oidc`), `reserved_mirror` (bool, set when created by a Pull) |
 | `users` | People | `namespace_id`, `email`, `password_hash` (null for OIDC-only), `is_admin`, `disabled_at` |
 | `identities` | OIDC links | `user_id`, `provider`, `subject` (unique per provider), `email`, `claims` (json) |
 | `sessions` | UI sessions | `id_hash`, `user_id`, `csrf_secret`, `expires_at`, `user_agent`, `ip` |
@@ -192,7 +192,7 @@ git/<repo-uuid>/...                          git data; layout set in 04-git.md
 uploads/<upload-uuid>/part-<n>               multipart staging (fs backend only)
 tmp/<uuid>                                   streaming staging, swept after 24 hours
 xet/xorbs/<hash>                             Xet xorbs, kept for xet.xorb_retention
-avatars/<namespace-uuid>                     avatars
+avatars/<namespace-uuid>/<hash>.<png|jpg>  avatars, a new key per picture
 exports/<job-uuid>.zip                       generated zips, swept after 24 hours
 ```
 

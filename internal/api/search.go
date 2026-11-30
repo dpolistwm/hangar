@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/hangar-hub/hangar/internal/api/gen"
+	"github.com/hangar-hub/hangar/internal/avatar"
 	"github.com/hangar-hub/hangar/internal/collections"
 	"github.com/hangar-hub/hangar/internal/httpx"
 	"github.com/hangar-hub/hangar/internal/org"
@@ -107,6 +108,9 @@ func toNamespace(n *org.Namespace) gen.Namespace {
 	if !n.CreatedAt.IsZero() {
 		ca := n.CreatedAt
 		out.CreatedAt = &ca
+	}
+	if u := avatar.URL(n.Name, n.AvatarKey); u != "" {
+		out.AvatarUrl = &u
 	}
 	return out
 }

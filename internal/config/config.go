@@ -161,6 +161,7 @@ type OIDCProvider struct {
 	OrgMappings     []OrgMapping      `koanf:"org_mappings" json:"org_mappings" desc:"Groups that grant Organisation Roles. Checked at every sign-in."`
 	AutoCreateUsers bool              `koanf:"auto_create_users" json:"auto_create_users" desc:"Create a User on first sign-in."`
 	ProfileFields   []ProfileField    `koanf:"profile_fields" json:"profile_fields" desc:"Extra details shown on the user's profile, such as job title and department, each read from a claim. Copied at every sign-in."`
+	PictureURL      string            `koanf:"picture_url" json:"picture_url" desc:"A URL fetched at each sign-in with the user's access token for their profile picture, a PNG or JPEG image, such as Microsoft Graph's /v1.0/me/photo/$value. A picture the user uploads always wins."`
 	ProfileURL      string            `koanf:"profile_url" json:"profile_url" desc:"A URL fetched once at each sign-in with the user's access token, for profile_fields that the ID token and userinfo leave out, such as Microsoft Graph's /v1.0/me. Its JSON object is read only for profile_fields."`
 }
 

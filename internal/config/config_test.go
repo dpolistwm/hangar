@@ -465,6 +465,12 @@ func TestOIDCProfileFields(t *testing.T) {
 	require.Contains(t, msg, `oidc.providers[0].claims.groups cannot read "hangar:profile"`, "profile values never decide Roles")
 	require.Contains(t, msg, `oidc.providers[0].claims.name cannot read "hangar:profile"`)
 
+	pic := provider(nil, "")
+	pic.OIDC.Providers[0].PictureURL = "graph.microsoft.com/v1.0/me/photo"
+	require.Contains(t, errString(pic.Validate()), `oidc.providers[0].picture_url "graph.microsoft.com/v1.0/me/photo" must be an absolute http or https URL`)
+	pic.OIDC.Providers[0].PictureURL = "https://graph.microsoft.com/v1.0/me/photos/240x240/$value"
+	require.NotContains(t, errString(pic.Validate()), "picture_url")
+
 	many := make([]config.ProfileField, 11)
 	for i := range many {
 		many[i] = config.ProfileField{Label: strings.Repeat("l", i+1), Claim: "c"}

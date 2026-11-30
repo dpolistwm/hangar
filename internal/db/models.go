@@ -48,6 +48,7 @@ type Namespace struct {
 	DisplayName    string    `bun:"display_name,notnull"`
 	Description    string    `bun:"description,notnull"`
 	AvatarKey      *string   `bun:"avatar_key"`
+	AvatarSource   *string   `bun:"avatar_source"`
 	ReservedMirror bool      `bun:"reserved_mirror,notnull"`
 	Timestamps
 }

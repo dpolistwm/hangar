@@ -425,6 +425,26 @@ export const handlers: Partial<Record<keyof operations, Handler>> = {
     }
     return ok(state.me);
   },
+  setMyAvatar: (ctx) => {
+    // The demo keeps the picture in memory as a data URI; the real server
+    // shrinks it and serves it from the Blob store.
+    const raw = ctx.raw;
+    if (raw && raw.length > 2 << 20) return problem(413, "The picture must be at most 2 MB.");
+    const png = raw?.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const jpeg = raw?.subarray(0, 2).equals(Buffer.from([0xff, 0xd8]));
+    if (!raw || (!png && !jpeg)) return problem(422, "The picture must be a PNG or JPEG image.");
+    ctx.state.me = {
+      ...ctx.state.me,
+      avatar_url: `data:image/${png ? "png" : "jpeg"};base64,${raw.toString("base64")}`,
+      avatar_source: "upload",
+    };
+    return ok(ctx.state.me);
+  },
+  removeMyAvatar: ({ state }) => {
+    state.me = { ...state.me, avatar_url: undefined, avatar_source: undefined };
+    return ok(state.me);
+  },
+  getAvatar: () => problem(404, "This picture does not exist."),
   changeMyPassword: (ctx) => {
     const { state } = ctx;
     const p = b(ctx) as S["PasswordChange"];

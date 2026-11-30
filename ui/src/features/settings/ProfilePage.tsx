@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { api, rawFetch } from "@/api/client";
 import type { Me } from "@/api/types";
 import { PageShell } from "@/components/PageShell";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
@@ -109,6 +110,7 @@ export function ProfilePage() {
           </ul>
         </section>
       ) : null}
+      <PictureForm me={u} />
       <ProfileForm me={u} />
       <PasswordForm me={u} />
       {u.identities.length || unlinked.length ? (
@@ -156,6 +158,88 @@ export function ProfilePage() {
         </section>
       ) : null}
     </PageShell>
+  );
+}
+
+/**
+ * The profile picture: upload a PNG or JPEG (PUT /me/avatar) or remove it.
+ * A picture imported from a sign-in provider says so, because uploading one
+ * stops the import.
+ */
+function PictureForm({ me }: { me: Me }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const file = useRef<HTMLInputElement>(null);
+  const upload = useMutation({
+    mutationFn: async (f: File) => {
+      const res = await rawFetch("/api/hangar/v1/me/avatar", {
+        method: "PUT",
+        headers: { "Content-Type": f.type },
+        body: f,
+      });
+      const body = (await res.json().catch(() => undefined)) as
+        | (Me & { detail?: string })
+        | undefined;
+      if (!res.ok || !body)
+        throw new ApiError(
+          res.status,
+          undefined,
+          body?.detail ?? "The picture could not be saved.",
+        );
+      return body;
+    },
+    onSuccess: (updated) => {
+      qc.setQueryData(meKey, updated);
+      toast("Picture saved.");
+    },
+  });
+  const remove = useMutation({
+    mutationFn: async () => unwrap(await api.DELETE("/me/avatar")),
+    onSuccess: (updated) => {
+      qc.setQueryData(meKey, updated);
+      toast("Picture removed.");
+    },
+  });
+  const busy = upload.isPending || remove.isPending;
+  return (
+    <section aria-labelledby="picture" className="max-w-xl space-y-2">
+      <h2 id="picture" className="font-semibold">
+        Picture
+      </h2>
+      <div className="flex items-center gap-4">
+        <Avatar name={me.username} src={me.avatar_url} size="lg" />
+        <div className="space-y-2">
+          <p className="text-sm text-muted">
+            {me.avatar_source === "oidc"
+              ? "From your sign-in provider. Upload your own to use it instead."
+              : "A PNG or JPEG image, at most 2 MB and 16 megapixels. Hangar shrinks it to 512 pixels."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={file}
+              id="picture-file"
+              type="file"
+              accept="image/png,image/jpeg"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.currentTarget.files?.[0];
+                if (f) upload.mutate(f);
+                e.currentTarget.value = "";
+              }}
+            />
+            <Button size="sm" disabled={busy} onClick={() => file.current?.click()}>
+              Upload a picture
+            </Button>
+            {me.avatar_url ? (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => remove.mutate()}>
+                Remove
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <InlineError error={upload.error ?? remove.error} />
+    </section>
   );
 }
 

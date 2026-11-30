@@ -50,13 +50,16 @@ func (r *nsRow) toNamespace() *Namespace {
 	if r.AvatarKey != nil {
 		ns.AvatarKey = *r.AvatarKey
 	}
+	if r.AvatarSource != nil {
+		ns.AvatarSource = *r.AvatarSource
+	}
 	if r.UserID != nil {
 		ns.UserID = *r.UserID
 	}
 	return ns
 }
 
-const nsSelect = `SELECT n.id, n.name, n.kind, n.display_name, n.description, n.avatar_key, n.reserved_mirror,
+const nsSelect = `SELECT n.id, n.name, n.kind, n.display_name, n.description, n.avatar_key, n.avatar_source, n.reserved_mirror,
 	n.created_at, n.updated_at, u.id AS user_id FROM namespaces AS n LEFT JOIN users AS u ON u.namespace_id = n.id `
 
 func (o *DBService) getWhere(ctx context.Context, idb bun.IDB, where string, arg any) (*Namespace, error) {
@@ -459,7 +462,7 @@ func (o *DBService) MembershipsOf(ctx context.Context, userID uuid.UUID) ([]Memb
 		Source         string  `bun:"source"`
 		SourceProvider *string `bun:"source_provider"`
 	}
-	err := o.db.NewRaw(`SELECT n.id, n.name, n.kind, n.display_name, n.description, n.avatar_key, n.reserved_mirror,
+	err := o.db.NewRaw(`SELECT n.id, n.name, n.kind, n.display_name, n.description, n.avatar_key, n.avatar_source, n.reserved_mirror,
 		n.created_at, n.updated_at, m.role, m.source, m.source_provider FROM memberships AS m JOIN namespaces AS n ON n.id = m.org_namespace_id
 		WHERE m.user_id = ? ORDER BY lower(n.name)`, userID).Scan(ctx, &rows)
 	if err != nil {

@@ -67,6 +67,7 @@ var fileByteReaders = map[string]byteUse{
 	"internal/upstream.(*PullThrough).afterTransfer":   {routes: []string{routePullThrough, routeResolve}},
 	"internal/gitstore.(*Store).download":              {routes: []string{routeGitUploadPack}},
 	"internal/datasets/viewer.(*Service).cached":       {reason: "serves derived Dataset Viewer data"},
+	"internal/avatar.(*Service).Open":                  {reason: "serves profile pictures, which users upload or Hangar imports at sign-in; never a Repo file"},
 	"internal/datasets/pipeline.(*Store).Info":         {reason: "reads the metadata of a derived Parquet export"},
 	"internal/hfapi.(*Handler).readRepoFile":           {reason: "reads .gitattributes and .gitignore to answer preupload"},
 	"internal/api.(*UploadsAPI).lfsRules":              {reason: "reads .gitattributes to plan an upload"},

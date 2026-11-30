@@ -42,6 +42,9 @@ type Namespace struct {
 	DisplayName string
 	Description string
 	AvatarKey   string
+	// AvatarSource is where the avatar came from: "upload" or "oidc"
+	// (internal/avatar), or "" without one.
+	AvatarSource string
 	// ReservedMirror is true for Organisations created by a Pull to hold
 	// Mirrors under their upstream Namespace.
 	ReservedMirror bool

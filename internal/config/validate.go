@@ -214,6 +214,9 @@ func (c *Config) validate(requireInstanceKey bool) error {
 		if p.ProfileURL != "" {
 			checkURL(&e, where+".profile_url", p.ProfileURL, false)
 		}
+		if p.PictureURL != "" {
+			checkURL(&e, where+".picture_url", p.PictureURL, false)
+		}
 		if len(p.ProfileFields) > maxProfileFields {
 			e.addf("%s.profile_fields may list at most %d fields", where, maxProfileFields)
 		}

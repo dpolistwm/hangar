@@ -10,6 +10,7 @@ import (
 
 	"github.com/hangar-hub/hangar/internal/audit"
 	"github.com/hangar-hub/hangar/internal/auth"
+	"github.com/hangar-hub/hangar/internal/avatar"
 	"github.com/hangar-hub/hangar/internal/config"
 	"github.com/hangar-hub/hangar/internal/db"
 	"github.com/hangar-hub/hangar/internal/org"
@@ -62,6 +63,8 @@ type RealOptions struct {
 	Upstreams auth.UpstreamLookup
 	// Log receives the Service's operational messages; nil discards them.
 	Log *slog.Logger
+	// Avatars stores profile pictures; nil turns them off.
+	Avatars *avatar.Service
 }
 
 // NewService returns the real, database-backed auth.Service on d, for
@@ -85,7 +88,7 @@ func NewService(t testing.TB, d *db.DB, o RealOptions) (*auth.Service, *org.DBSe
 		rec = audit.NewDB(d, nil)
 	}
 	orgs := org.NewDB(d, rec)
-	opts := auth.Options{DB: d, Config: &cfg, Orgs: orgs, Audit: rec, Upstreams: o.Upstreams, Log: o.Log}
+	opts := auth.Options{DB: d, Config: &cfg, Orgs: orgs, Audit: rec, Upstreams: o.Upstreams, Log: o.Log, Avatars: o.Avatars}
 	if o.Clock != nil {
 		opts.Now = o.Clock.Now
 	}

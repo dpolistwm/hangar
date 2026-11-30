@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/hangar-hub/hangar/internal/avatar"
 	"github.com/hangar-hub/hangar/internal/blob"
 	"github.com/hangar-hub/hangar/internal/db"
 	"github.com/hangar-hub/hangar/internal/gitstore"
@@ -123,6 +124,7 @@ type Report struct {
 	PackBytesFreed        int64  `json:"pack_bytes_freed"`
 	OrphanGitBlobsDeleted int    `json:"orphan_git_blobs_deleted"`
 	StagingBlobsDeleted   int    `json:"staging_blobs_deleted"`
+	OrphanAvatarsDeleted  int    `json:"orphan_avatars_deleted"`
 	UploadsAborted        int    `json:"uploads_aborted"`
 	Errors                int    `json:"errors"`
 	LFSBytes              int64  `json:"lfs_bytes"`
@@ -245,6 +247,16 @@ func (c *Collector) collectLFSObjects(ctx context.Context, r *Report) error {
 // orphans looked. It returns how many keys it deleted and how many deletes
 // failed.
 func (c *Collector) sweepOld(ctx context.Context, prefix string, cutoff time.Time, orphans func([]blob.Info) ([]string, error)) (deleted, failed int, err error) {
+	return c.sweepOldWith(ctx, prefix, cutoff, orphans, nil)
+}
+
+// sweepOldWith is sweepOld with del deleting each key, reporting whether it
+// did; nil deletes from the store.
+func (c *Collector) sweepOldWith(ctx context.Context, prefix string, cutoff time.Time, orphans func([]blob.Info) ([]string, error),
+	del func(context.Context, string) (bool, error)) (deleted, failed int, err error) {
+	if del == nil {
+		del = func(ctx context.Context, k string) (bool, error) { return true, c.store.Delete(ctx, k) }
+	}
 	var batch []blob.Info
 	flush := func() error {
 		doomed, err := orphans(batch)
@@ -260,12 +272,15 @@ func (c *Collector) sweepOld(ctx context.Context, prefix string, cutoff time.Tim
 			if !c.unchanged(ctx, listed[k], cutoff) {
 				continue
 			}
-			if err := c.store.Delete(ctx, k); err != nil {
+			gone, err := del(ctx, k)
+			if err != nil {
 				failed++
 				c.opts.Logger.WarnContext(ctx, "delete orphaned blob", "prefix", prefix, "error", err)
 				continue
 			}
-			deleted++
+			if gone {
+				deleted++
+			}
 		}
 		return nil
 	}
@@ -473,8 +488,9 @@ func (c *Collector) collectOrphanGitBlobs(ctx context.Context, r *Report) error 
 	return err
 }
 
-// collectStaging deletes streaming staging (tmp/) and generated zips
-// (exports/) older than the staging age, and staging files outside the key
+// collectStaging deletes streaming staging (tmp/), generated zips
+// (exports/) and avatars no Namespace names (avatars/) older than the
+// staging age, and staging files outside the key
 // space that a crash or a killed process left behind, such as the
 // filesystem backend's partial writes. A tmp/ key that an uploads row names
 // is kept, however old: it is a multipart upload's assembled object or a
@@ -510,6 +526,36 @@ func (c *Collector) collectStaging(ctx context.Context, r *Report) error {
 		if err != nil {
 			return err
 		}
+	}
+	// Avatars no Namespace names: replaced or removed pictures whose delete
+	// failed, or a write whose row update did not happen.
+	unused := func(batch []blob.Info) ([]string, error) {
+		keys := make([]string, len(batch))
+		for i, info := range batch {
+			keys[i] = info.Key
+		}
+		var live []string
+		if err := c.db.NewSelect().Model((*db.Namespace)(nil)).Column("avatar_key").
+			Where("avatar_key IN (?)", bun.List(keys)).Scan(ctx, &live); err != nil {
+			return nil, err
+		}
+		keep := set(live)
+		var doomed []string
+		for _, k := range keys {
+			if !keep[k] {
+				doomed = append(doomed, k)
+			}
+		}
+		return doomed, nil
+	}
+	// Each delete decides again under the Namespace's row lock, as avatar
+	// changes write under it, so a picture set back meanwhile stays.
+	avatars := avatar.New(c.db, func() blob.Store { return c.store })
+	deleted, failed, err := c.sweepOldWith(ctx, blob.PrefixAvatars, cutoff, unused, avatars.DeleteIfUnused)
+	r.OrphanAvatarsDeleted += deleted
+	r.Errors += failed
+	if err != nil {
+		return err
 	}
 	if sw, ok := c.store.(blob.StagingSweeper); ok {
 		n, err := sw.SweepStaging(ctx, cutoff)

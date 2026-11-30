@@ -83,6 +83,40 @@ paths:
       responses:
         "200": {description: The updated user., content: {application/json: {schema: {$ref: "#/components/schemas/Me"}}}}
         default: {$ref: "#/components/responses/Problem"}
+  /me/avatar:
+    put:
+      tags: [session]
+      operationId: setMyAvatar
+      summary: Set my profile picture
+      description: >-
+        Sets the signed-in user's profile picture from a PNG or JPEG image of
+        at most 2 MB, 16 megapixels and 8192 pixels on a side, with 8-bit
+        colour. Hangar scales it down to at most 512 pixels on the
+        longest side and encodes it again, which drops metadata such as a
+        photo's location. Any other content, or a broken image, gets 422; a
+        larger body gets 413. A picture set here is never replaced by one
+        imported from an OIDC provider's `picture_url`. Session callers need
+        the `X-CSRF-Token` header, and Token callers need the `write` scope.
+      requestBody:
+        required: true
+        content:
+          image/png: {schema: {type: string, format: binary}}
+          image/jpeg: {schema: {type: string, format: binary}}
+      responses:
+        "200": {description: The updated user., content: {application/json: {schema: {$ref: "#/components/schemas/Me"}}}}
+        default: {$ref: "#/components/responses/Problem"}
+    delete:
+      tags: [session]
+      operationId: removeMyAvatar
+      summary: Remove my profile picture
+      description: >-
+        Removes the signed-in user's profile picture, uploaded or imported.
+        An OIDC provider's `picture_url` may import one again at the next
+        sign-in. Session callers need the `X-CSRF-Token` header, and Token
+        callers need the `write` scope.
+      responses:
+        "200": {description: The updated user., content: {application/json: {schema: {$ref: "#/components/schemas/Me"}}}}
+        default: {$ref: "#/components/responses/Problem"}
   /me/password:
     post:
       tags: [session]
@@ -852,6 +886,27 @@ paths:
       responses:
         "200": {description: The Namespace., content: {application/json: {schema: {$ref: "#/components/schemas/Namespace"}}}}
         default: {$ref: "#/components/responses/Problem"}
+  /avatars/{ns}/{version}:
+    get:
+      tags: [namespaces]
+      operationId: getAvatar
+      summary: Get a profile picture
+      description: >-
+        Serves the avatar that a Namespace's `avatar_url` names. The version
+        changes with the picture, so the answer can be cached for good; an
+        old version gets 404. Avatars follow `security.anonymous_read`, as
+        Namespace profiles do.
+      security: []
+      parameters:
+        - {$ref: "#/components/parameters/Ns"}
+        - {name: version, in: path, required: true, description: The last part of `avatar_url`., schema: {type: string}}
+      responses:
+        "200":
+          description: The picture.
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+        default: {$ref: "#/components/responses/Problem"}
   /orgs:
     post:
       tags: [namespaces]
@@ -1451,7 +1506,10 @@ components:
         username: {type: string}
         display_name: {type: string}
         email: {type: string}
-        avatar_url: {type: string}
+        avatar_url: {type: string, description: "Where to load the user's profile picture, relative to the Instance. Absent without one."}
+        avatar_source:
+          type: string
+          description: "Where the picture came from: `upload` for one the user set, `oidc` for one imported from a provider's `picture_url` at sign-in."
         is_admin: {type: boolean}
         orgs: {type: array, items: {$ref: "#/components/schemas/OrgMembership"}}
         pending_email:
