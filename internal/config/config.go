@@ -43,6 +43,7 @@ type UIConfig struct {
 	LogoURLDark string        `koanf:"logo_url_dark" desc:"The image the web UI shows in place of ui.logo_url when its theme is dark, such as a white version of the logo. Same forms as ui.logo_url, which it needs. Empty shows ui.logo_url in both themes."`
 	ProductName string        `koanf:"product_name" desc:"The name the web UI shows next to the logo and in the browser tab, such as your company's name for this Instance. At most 40 characters. Empty keeps Hangar."`
 	Theme       UIThemeConfig `koanf:"theme" desc:"Colours, fonts, corner radii and focus style of the web UI."`
+	Snippets    []UISnippet   `koanf:"snippets" desc:"Your own tabs in the Use this model panel, such as the command that runs a model in your serving engine. As an environment variable, a JSON array."`
 }
 
 // UIThemeConfig restyles the web UI with Hangar's own design tokens. Every

@@ -235,6 +235,15 @@ Web UI.
 | `ui.theme.radius.md`<br>`HANGAR_UI_THEME_RADIUS_MD` | int | `0` | Medium radius, for buttons and text boxes. 0 keeps Hangar's. |
 | `ui.theme.radius.lg`<br>`HANGAR_UI_THEME_RADIUS_LG` | int | `0` | Large radius, for cards and panels. 0 keeps Hangar's. |
 | `ui.theme.focus`<br>`HANGAR_UI_THEME_FOCUS` | string | `default` | How focus is shown: default, or quiet, which draws a thin outline only for keyboard focus and shows a focused text box by its border. |
+| `ui.snippets`<br>`HANGAR_UI_SNIPPETS` | list of objects | `[]` | Your own tabs in the Use this model panel, such as the command that runs a model in your serving engine. As an environment variable, a JSON array. |
+| `ui.snippets[].id` | string |  | A short name for the tab: lower-case letters, digits and hyphens, at most 32. |
+| `ui.snippets[].label` | string |  | The tab's label, at most 40 characters. |
+| `ui.snippets[].language` | string |  | How the snippet is highlighted: bash, python or text. |
+| `ui.snippets[].position` | string |  | Where the tab goes: first, before the built-in tabs, or last, after them (the default). |
+| `ui.snippets[].match.repo_types` | list of strings |  | model, dataset or both. Empty means model. |
+| `ui.snippets[].match.base_models` | list of strings |  | Repo ids, such as thinkingmachines/Inkling-2-Mini. A Repo matches when it is one of them, or its model card names one as base_model. Case-insensitive. |
+| `ui.snippets[].match.tags` | list of strings |  | A Repo matches when it has any of these tags. Case-insensitive. |
+| `ui.snippets[].template` | string |  | The snippet, at most 4 KiB. {origin}, {host}, {id}, {name} and {revision} become the Instance URL, its host, the Repo's namespace/name, its name and the Revision on screen (empty on the default branch), filled in for bash and python only when it holds letters, digits and ._/@+=:,%- (the tab is left out otherwise). {{ and }} are literal braces, and ${...} stays as it is. |
 
 ## `webhooks`
 

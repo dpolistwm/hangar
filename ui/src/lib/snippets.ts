@@ -29,7 +29,8 @@ export type SnippetInput = {
 
 export type Snippet = { id: string; label: string; language: string; code: string };
 
-function hostOf(origin: string): string {
+/** The host of an Instance URL, such as hangar.example.com. */
+export function hostOf(origin: string): string {
   try {
     return new URL(origin).host;
   } catch {
@@ -42,7 +43,7 @@ function q(s: string): string {
 }
 
 /** Quotes a word for a POSIX shell when it holds anything but safe characters. */
-function sh(s: string): string {
+export function sh(s: string): string {
   return /^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'"'"'`)}'`;
 }
 

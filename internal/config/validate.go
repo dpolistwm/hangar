@@ -380,6 +380,7 @@ func (c *Config) validate(requireInstanceKey bool) error {
 	}
 	checkProductName(&e, "ui.product_name", c.UI.ProductName)
 	checkTheme(&e, c.UI.Theme)
+	validateUISnippets(&e, c.UI.Snippets)
 
 	// telemetry
 	if c.Telemetry.ServiceName == "" {

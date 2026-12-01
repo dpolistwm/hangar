@@ -168,6 +168,7 @@ nav:
       - TLS and reverse proxies: operate/proxies.md
       - Observability: operate/observability.md
       - Branding: operate/branding.md
+      - Use this model tabs: operate/use-panel.md
       - Backup and restore: operate/backup.md
       - Upgrades: operate/upgrades.md
       - Uninstall: operate/uninstall.md

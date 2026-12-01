@@ -42,6 +42,9 @@ type Options struct {
 	ProductName string
 	// Theme restyles the UI (ui.theme). The zero Theme changes nothing.
 	Theme Theme
+	// Snippets are the operator's own tabs for the Use this model panel
+	// (ui.snippets). Empty leaves the panel as it is.
+	Snippets []Snippet
 	// FS replaces the embedded build, for tests.
 	FS fs.FS
 }
@@ -125,6 +128,7 @@ func withMeta(index []byte, nonce string, opts Options) []byte {
 	if css := opts.Theme.CSS(); css != "" && !strings.Contains(css, "</") {
 		m += `<style nonce="` + html.EscapeString(nonce) + `">` + css + `</style>`
 	}
+	m += snippetsMeta(opts.Snippets)
 	meta := []byte(m)
 	if name != "" {
 		// The browser tab shows the name before the UI starts, and on
