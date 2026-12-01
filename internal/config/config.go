@@ -34,7 +34,8 @@ type Config struct {
 
 // UIConfig configures the web UI.
 type UIConfig struct {
-	DocsURL string `koanf:"docs_url" desc:"Where the web UI's links to the documentation go, such as a docs mirror on an air-gapped network. The mirror must serve the same paths as https://hangar.page/. Empty removes the links."`
+	DocsURL  string      `koanf:"docs_url" desc:"Where the web UI's links to the documentation go, such as a docs mirror on an air-gapped network. The mirror must serve the same paths as https://hangar.page/. Empty removes the links."`
+	Snippets []UISnippet `koanf:"snippets" desc:"Your own tabs in the Use this model panel, such as the command that runs a model in your serving engine. As an environment variable, a JSON array."`
 }
 
 // WebhooksConfig configures webhook deliveries.

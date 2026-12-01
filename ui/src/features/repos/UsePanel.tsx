@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Tabs } from "@/components/ui/tabs";
 import { errorStatus } from "@/lib/problem";
 import { snippets } from "@/lib/snippets";
+import { readOperatorSnippets, withOperatorSnippets } from "@/lib/use-snippets";
 import { useDatasetConfigs, useDependencies, useQuants } from "./hooks";
 
 /**
@@ -23,7 +24,7 @@ export function UsePanel({ repo, revision }: { repo: Repo; revision?: string }) 
   const deps = useDependencies(ref);
   const configs = useDatasetConfigs(ref);
   const firstConfig = configs.data?.configs.find((c) => c.default) ?? configs.data?.configs[0];
-  const list = snippets({
+  const builtins = snippets({
     kind: repo.type,
     id: repo.id,
     origin: window.location.origin,
@@ -38,7 +39,20 @@ export function UsePanel({ repo, revision }: { repo: Repo; revision?: string }) 
     // 422: the dataset has no files the datasets library reads.
     readable: !(configs.isError && errorStatus(configs.error) === 422),
   });
-  const [tab, setTab] = useState(list[0]?.id ?? "");
+  const list = withOperatorSnippets(
+    builtins,
+    readOperatorSnippets(),
+    {
+      kind: repo.type,
+      id: repo.id,
+      tags: repo.tags,
+      baseModels: deps.data?.needs
+        .filter((d) => d.kind === "base_model" || d.kind === "card_base_model")
+        .map((d) => d.repo),
+    },
+    { origin: window.location.origin, id: repo.id, revision },
+  );
+  const [tab, setTab] = useState<string | null>(null);
   const label = repo.type === "dataset" ? "Use this dataset" : "Use this model";
   return (
     <Dialog
@@ -60,7 +74,7 @@ export function UsePanel({ repo, revision }: { repo: Repo; revision?: string }) 
     >
       <Tabs
         label="Clients"
-        value={list.some((s) => s.id === tab) ? tab : (list[0]?.id ?? "")}
+        value={tab !== null && list.some((s) => s.id === tab) ? tab : (list[0]?.id ?? "")}
         onValueChange={setTab}
         tabs={list.map((s) => ({
           value: s.id,

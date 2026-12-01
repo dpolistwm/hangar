@@ -336,6 +336,7 @@ func (c *Config) validate(requireInstanceKey bool) error {
 
 	// ui
 	checkURL(&e, "ui.docs_url", c.UI.DocsURL, false)
+	validateUISnippets(&e, c.UI.Snippets)
 
 	// telemetry
 	if c.Telemetry.ServiceName == "" {

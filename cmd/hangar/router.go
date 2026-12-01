@@ -216,7 +216,7 @@ func protocolHandler(ctx context.Context, in *instance, health *httpx.Health, vi
 		Ollama: in.ollama,
 		Xet:    cas,
 		Auth:   httpx.BodyTimeout(authBodyTimeout)(in.auth.Handler()),
-		UI:     web.Handler(web.Options{ConnectSrc: in.presignOrigins(ctx), DocsURL: cfg.UI.DocsURL}),
+		UI:     web.Handler(web.Options{ConnectSrc: in.presignOrigins(ctx), DocsURL: cfg.UI.DocsURL, Snippets: uiSnippets(cfg.UI.Snippets)}),
 	}
 	if in.viewer != nil {
 		protocols.Viewer = in.viewer.Handler()

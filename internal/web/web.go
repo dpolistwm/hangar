@@ -30,6 +30,9 @@ type Options struct {
 	// DocsURL is where the UI's links to the documentation go. Empty
 	// removes them.
 	DocsURL string
+	// Snippets are the operator's own tabs for the Use this model panel
+	// (ui.snippets). Empty leaves the panel as it is.
+	Snippets []Snippet
 	// FS replaces the embedded build, for tests.
 	FS fs.FS
 }
@@ -82,9 +85,10 @@ func newNonce() string {
 }
 
 // withMeta adds the nonce and docs meta elements at the start of the head.
-func withMeta(index []byte, nonce, docsURL string) []byte {
+func withMeta(index []byte, nonce string, opts Options) []byte {
 	meta := []byte(`<meta name="` + NonceMeta + `" content="` + nonce + `" />` +
-		`<meta name="` + DocsMeta + `" content="` + html.EscapeString(docsURL) + `" />`)
+		`<meta name="` + DocsMeta + `" content="` + html.EscapeString(opts.DocsURL) + `" />` +
+		snippetsMeta(opts.Snippets))
 	i := bytes.Index(index, []byte("<head>"))
 	if i < 0 {
 		return append(meta, index...)
@@ -153,7 +157,7 @@ func Handler(opts Options) http.Handler {
 		h.Set("Permissions-Policy", PermissionsPolicy)
 		w.WriteHeader(http.StatusOK)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write(withMeta(index, nonce, opts.DocsURL))
+			_, _ = w.Write(withMeta(index, nonce, opts))
 		}
 	})
 }
