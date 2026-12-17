@@ -25,6 +25,8 @@ const ada: Me = {
   is_admin: true,
   has_password: false,
   orgs: [],
+  identities: [],
+  profile_fields: [],
 };
 
 const oidcMember = {
